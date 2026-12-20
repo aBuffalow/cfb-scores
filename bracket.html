@@ -20,7 +20,6 @@
       --upcoming: #8ab4f8;
       --rank: #fdd663;
       --gold: #f0c14b;
-      --line: #3a4252;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -80,29 +79,25 @@
     }
     button:hover { background: var(--card-hover); }
     .status-bar { font-size: 0.75rem; color: var(--muted); }
-
     .legend {
       font-size: 0.78rem;
       color: var(--muted);
       margin-bottom: 14px;
     }
-
     .bracket {
       display: grid;
-      grid-template-columns: repeat(4, minmax(200px, 1fr));
+      grid-template-columns: repeat(4, minmax(220px, 1fr));
       gap: 18px;
-      align-items: stretch;
+      align-items: start;
       overflow-x: auto;
       padding-bottom: 8px;
     }
-
     .round {
       display: flex;
       flex-direction: column;
       gap: 12px;
-      min-width: 200px;
+      min-width: 220px;
     }
-
     .round-title {
       font-size: 0.72rem;
       font-weight: 800;
@@ -115,42 +110,32 @@
       border-radius: 8px;
       background: rgba(240, 193, 75, 0.06);
     }
-
     .round-games {
       display: flex;
       flex-direction: column;
       gap: 14px;
-      flex: 1;
-      justify-content: space-around;
     }
-
     .game {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px 11px;
       cursor: pointer;
-      transition: background 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
-      text-decoration: none;
+      transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.15s ease;
       color: inherit;
       display: block;
+      user-select: none;
     }
     .game:hover {
       background: var(--card-hover);
       border-color: #4a5568;
-      transform: translateY(-1px);
     }
-    .game.live {
-      border-color: rgba(100, 210, 255, 0.55);
+    .game.live { border-color: rgba(100, 210, 255, 0.55); }
+    .game.final { border-color: rgba(129, 201, 149, 0.35); }
+    .game.expanded {
+      border-color: rgba(138, 180, 248, 0.55);
+      box-shadow: 0 0 0 1px rgba(138, 180, 248, 0.25);
     }
-    .game.final {
-      border-color: rgba(129, 201, 149, 0.35);
-    }
-    .game.selected {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
-    }
-
     .game-bowl {
       font-size: 0.68rem;
       font-weight: 700;
@@ -171,7 +156,6 @@
     .game-meta .st-in { color: var(--live); font-weight: 700; }
     .game-meta .st-post { color: var(--final); font-weight: 700; }
     .game-meta .st-pre { color: var(--upcoming); font-weight: 600; }
-
     .team {
       display: grid;
       grid-template-columns: 22px 28px 1fr auto;
@@ -179,9 +163,7 @@
       align-items: center;
       padding: 5px 0;
     }
-    .team + .team {
-      border-top: 1px solid var(--border);
-    }
+    .team + .team { border-top: 1px solid var(--border); }
     .team.winner .tname { color: #fff; font-weight: 700; }
     .team.loser { opacity: 0.55; }
     .seed {
@@ -215,32 +197,46 @@
       min-width: 1.4em;
       text-align: right;
     }
-
-    .detail {
-      margin-top: 18px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 16px;
+    .expand-panel {
       display: none;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      flex-direction: column;
+      gap: 8px;
     }
-    .detail.open { display: block; }
-    .detail h2 {
-      font-size: 1rem;
-      margin-bottom: 8px;
+    .game.expanded .expand-panel {
+      display: flex;
     }
-    .detail p {
-      font-size: 0.85rem;
+    .expand-row {
+      font-size: 0.78rem;
       color: var(--muted);
-      margin-bottom: 6px;
+      line-height: 1.4;
     }
-    .detail a {
+    .expand-row strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+    .expand-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .expand-actions a {
       color: var(--accent);
+      font-size: 0.78rem;
       font-weight: 600;
       text-decoration: none;
     }
-    .detail a:hover { text-decoration: underline; }
-
+    .expand-actions a:hover { text-decoration: underline; }
+    .chev {
+      float: right;
+      color: var(--muted);
+      font-size: 0.7rem;
+      transition: transform 0.15s ease;
+    }
+    .game.expanded .chev { transform: rotate(180deg); }
     .empty, .error {
       padding: 28px 16px;
       text-align: center;
@@ -253,21 +249,14 @@
       border-radius: 10px;
       color: #f28b82;
     }
-
     footer {
       margin-top: 20px;
       font-size: 0.7rem;
       color: var(--muted);
       text-align: center;
     }
-
     @media (max-width: 900px) {
-      .bracket {
-        grid-template-columns: 1fr;
-      }
-      .round-games {
-        justify-content: flex-start;
-      }
+      .bracket { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -281,20 +270,22 @@
   </header>
 
   <nav class="nav" aria-label="Site">
-    <a href="cfb-scores.html">Scores</a>
+    <a href="index.html">Scores</a>
     <a href="bracket.html" class="active">CFP Bracket</a>
+    <a href="watch.html">Watch Guide</a>
+    <a href="results.html">Results</a>
   </nav>
 
-  <p class="legend">College Football Playoff · click a game for details · auto-refreshes every 30s</p>
+  <p class="legend">College Football Playoff · click a game to expand details · auto-refreshes every 30s</p>
   <div id="content"><div class="empty">Loading bracket…</div></div>
-  <div class="detail" id="detail"></div>
   <footer>Data via ESPN · First Round · Quarterfinals · Semifinals · Championship</footer>
 
   <script>
     const content = document.getElementById("content");
     const updatedEl = document.getElementById("updated");
-    const detailEl = document.getElementById("detail");
     const API = "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?limit=150&groups=80&seasontype=3";
+    /** Remember which games were expanded across refreshes */
+    const expandedIds = new Set();
 
     function escapeHtml(str) {
       return String(str ?? "")
@@ -303,7 +294,6 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
     }
-
     function logoUrl(team) {
       if (!team) return "";
       if (team.logo) return team.logo;
@@ -311,32 +301,27 @@
       if (team.id) return `https://a.espncdn.com/i/teamlogos/ncaa/500/${team.id}.png`;
       return "";
     }
-
     function headline(comp) {
       const notes = comp?.notes || [];
       const n = notes.find(x => x.type === "event" && x.headline) || notes.find(x => x.headline);
       return n?.headline || "";
     }
-
     function shortBowl(h) {
       if (!h) return "";
       return h
         .replace(/^College Football Playoff\s+/i, "CFP ")
         .replace(/\s+Presented by\s+.+$/i, "");
     }
-
     function rankOf(c) {
       const r = c?.curatedRank?.current;
       if (r && r < 99) return r;
       return null;
     }
-
     function scoreOf(c) {
       if (c?.score == null || c.score === "") return null;
       if (typeof c.score === "object") return c.score.displayValue ?? c.score.value ?? null;
       return c.score;
     }
-
     function classifyRound(h) {
       const s = (h || "").toLowerCase();
       if (s.includes("national championship") || s.includes("championship presented")) return "final";
@@ -345,7 +330,6 @@
       if (s.includes("first round")) return "first";
       return null;
     }
-
     function gameLink(event, state) {
       const links = event.links || [];
       if (state === "post") {
@@ -357,23 +341,16 @@
       if (g) return g.href;
       return `https://www.espn.com/college-football/game?gameId=${event.id}`;
     }
-
     function networkText(comp) {
       const names = (comp.broadcasts || []).flatMap(b => b.names || []);
       return names[0] || "";
     }
-
-    function statusLabel(status) {
-      const t = status?.type || {};
-      const state = t.state || "pre";
-      if (state === "in") return t.detail || t.shortDetail || "Live";
-      if (state === "post") return "Final";
-      if (status?.event?.date || true) {
-        const d = status?._date ? new Date(status._date) : null;
-      }
-      return t.shortDetail || t.detail || "Scheduled";
+    function venueText(comp) {
+      const v = comp?.venue;
+      if (!v?.fullName) return "";
+      const loc = [v.address?.city, v.address?.state].filter(Boolean).join(", ");
+      return loc ? `${v.fullName} · ${loc}` : v.fullName;
     }
-
     function parseGame(event) {
       const comp = event.competitions?.[0];
       if (!comp) return null;
@@ -382,7 +359,6 @@
       if (!round) return null;
       const state = comp.status?.type?.state || "pre";
       const competitors = [...(comp.competitors || [])].sort((a, b) => {
-        // higher seed (lower rank number) on top when possible, else away first
         const ra = rankOf(a) ?? 999;
         const rb = rankOf(b) ?? 999;
         if (ra !== rb) return ra - rb;
@@ -390,8 +366,17 @@
         if (b.homeAway === "away") return 1;
         return 0;
       });
+      let statusText;
+      if (state === "in") statusText = comp.status?.type?.detail || comp.status?.type?.shortDetail || "Live";
+      else if (state === "post") statusText = "Final";
+      else {
+        const d = new Date(event.date);
+        statusText = !Number.isNaN(d.getTime())
+          ? d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+          : (comp.status?.type?.shortDetail || "Scheduled");
+      }
       return {
-        id: event.id,
+        id: String(event.id),
         event,
         comp,
         headline: h,
@@ -401,23 +386,11 @@
         date: event.date,
         competitors,
         network: networkText(comp),
-        statusText: (() => {
-          const t = comp.status?.type || {};
-          if (state === "in") return t.detail || t.shortDetail || "Live";
-          if (state === "post") return "Final";
-          const d = new Date(event.date);
-          if (!Number.isNaN(d.getTime())) {
-            return d.toLocaleString([], {
-              month: "short", day: "numeric",
-              hour: "numeric", minute: "2-digit"
-            });
-          }
-          return t.shortDetail || "Scheduled";
-        })(),
+        venue: venueText(comp),
+        statusText,
         href: gameLink(event, state)
       };
     }
-
     function teamRowHtml(c, state) {
       const team = c.team || {};
       const isTbd = !team.id || (team.abbreviation || "").toUpperCase() === "TBD" || (team.displayName || "").toUpperCase() === "TBD";
@@ -428,51 +401,95 @@
       const win = c.winner === true;
       const loss = c.winner === false;
       const logo = isTbd ? "" : logoUrl(team);
+      const teamHref = team.id ? `team.html?id=${team.id}` : "";
+      const nameHtml = teamHref
+        ? `<a class="tname" href="${teamHref}" style="color:inherit;text-decoration:none;" onclick="event.stopPropagation()">${escapeHtml(name)}</a>`
+        : `<div class="tname">${escapeHtml(name)}</div>`;
       return `
         <div class="team ${win ? "winner" : ""} ${loss ? "loser" : ""}">
           <div class="seed">${seed && seed < 99 ? seed : "·"}</div>
           <div class="logo-wrap">
             ${logo ? `<img class="logo" src="${logo}" alt="" loading="lazy" />` : ""}
           </div>
-          <div class="tname">${escapeHtml(name)}</div>
+          ${nameHtml}
           <div class="tscore">${showScore ? escapeHtml(String(score)) : ""}</div>
         </div>
       `;
     }
-
-    function gameCardHtml(g) {
+    function expandPanelHtml(g) {
+      const teamsLine = g.competitors.map(c => {
+        const t = c.team || {};
+        const seed = rankOf(c);
+        const name = t.displayName || t.shortDisplayName || "TBD";
+        const sc = scoreOf(c);
+        const ha = c.homeAway === "home" ? "Home" : c.homeAway === "away" ? "Away" : "";
+        return `${seed && seed < 99 ? "#" + seed + " " : ""}${name}${ha ? " (" + ha + ")" : ""}${sc != null && g.state !== "pre" ? " — " + sc : ""}`;
+      }).join("<br>");
+      const linkLabel = g.state === "post" ? "Box Score →" : "Gamecast →";
       return `
-        <a class="game ${g.state === "in" ? "live" : ""} ${g.state === "post" ? "final" : ""}"
-           href="${g.href}" target="_blank" rel="noopener"
-           data-id="${g.id}">
+        <div class="expand-panel">
+          <div class="expand-row"><strong>Matchup</strong><br>${teamsLine}</div>
+          <div class="expand-row"><strong>Status</strong> · ${escapeHtml(g.statusText)}</div>
+          ${g.network ? `<div class="expand-row"><strong>TV</strong> · ${escapeHtml(g.network)}</div>` : ""}
+          ${g.venue ? `<div class="expand-row"><strong>Venue</strong> · ${escapeHtml(g.venue)}</div>` : ""}
+          <div class="expand-actions">
+            <a href="${g.href}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${linkLabel}</a>
+          </div>
+        </div>
+      `;
+    }
+    function gameCardHtml(g) {
+      const isExp = expandedIds.has(g.id);
+      return `
+        <div class="game ${g.state === "in" ? "live" : ""} ${g.state === "post" ? "final" : ""} ${isExp ? "expanded" : ""}"
+             data-id="${g.id}" role="button" tabindex="0" aria-expanded="${isExp ? "true" : "false"}">
+          <span class="chev">▼</span>
           <div class="game-bowl" title="${escapeHtml(g.headline)}">${escapeHtml(g.bowl || "CFP Game")}</div>
           <div class="game-meta">
             <span class="st-${g.state}">${escapeHtml(g.statusText)}</span>
             <span>${escapeHtml(g.network)}</span>
           </div>
           ${g.competitors.map(c => teamRowHtml(c, g.state)).join("")}
-        </a>
+          ${expandPanelHtml(g)}
+        </div>
       `;
     }
-
-    function sortRoundGames(games, round) {
-      // Prefer chronological; for quarters keep ESPN order which roughly maps bracket slots
+    function sortRoundGames(games) {
       return [...games].sort((a, b) => new Date(a.date) - new Date(b.date));
     }
-
+    function wireExpand() {
+      content.querySelectorAll(".game").forEach(el => {
+        const toggle = () => {
+          const id = el.getAttribute("data-id");
+          const open = el.classList.toggle("expanded");
+          el.setAttribute("aria-expanded", open ? "true" : "false");
+          if (open) expandedIds.add(id);
+          else expandedIds.delete(id);
+        };
+        el.addEventListener("click", (e) => {
+          // ignore pure link clicks inside
+          if (e.target.closest("a")) return;
+          toggle();
+        });
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggle();
+          }
+        });
+      });
+    }
     function render(games) {
       const by = {
-        first: sortRoundGames(games.filter(g => g.round === "first"), "first"),
-        quarter: sortRoundGames(games.filter(g => g.round === "quarter"), "quarter"),
-        semi: sortRoundGames(games.filter(g => g.round === "semi"), "semi"),
-        final: sortRoundGames(games.filter(g => g.round === "final"), "final")
+        first: sortRoundGames(games.filter(g => g.round === "first")),
+        quarter: sortRoundGames(games.filter(g => g.round === "quarter")),
+        semi: sortRoundGames(games.filter(g => g.round === "semi")),
+        final: sortRoundGames(games.filter(g => g.round === "final"))
       };
-
       if (!games.length) {
         content.innerHTML = `<div class="empty">No CFP games found in the current scoreboard.</div>`;
         return;
       }
-
       content.innerHTML = `
         <div class="bracket">
           <section class="round">
@@ -493,37 +510,8 @@
           </section>
         </div>
       `;
-
-      // Detail panel on click (still opens ESPN in new tab via href; also fills detail)
-      content.querySelectorAll(".game").forEach(el => {
-        el.addEventListener("click", (e) => {
-          // allow cmd/ctrl click default
-          if (e.metaKey || e.ctrlKey) return;
-          e.preventDefault();
-          const id = el.getAttribute("data-id");
-          const g = games.find(x => String(x.id) === String(id));
-          if (!g) return;
-          content.querySelectorAll(".game").forEach(n => n.classList.remove("selected"));
-          el.classList.add("selected");
-          const teams = g.competitors.map(c => {
-            const t = c.team || {};
-            const seed = rankOf(c);
-            const name = t.displayName || t.shortDisplayName || "TBD";
-            const sc = scoreOf(c);
-            return `${seed && seed < 99 ? "#" + seed + " " : ""}${name}${sc != null && g.state !== "pre" ? " " + sc : ""}`;
-          }).join(" vs ");
-          detailEl.classList.add("open");
-          detailEl.innerHTML = `
-            <h2>${escapeHtml(g.bowl || g.headline)}</h2>
-            <p>${escapeHtml(teams)}</p>
-            <p>${escapeHtml(g.statusText)}${g.network ? " · " + escapeHtml(g.network) : ""}</p>
-            <p><a href="${g.href}" target="_blank" rel="noopener">${g.state === "post" ? "Box Score" : "Gamecast"} →</a></p>
-          `;
-          detailEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        });
-      });
+      wireExpand();
     }
-
     async function load() {
       try {
         const res = await fetch(API);
@@ -537,7 +525,6 @@
         updatedEl.textContent = "Error";
       }
     }
-
     document.getElementById("refresh").addEventListener("click", load);
     load();
     setInterval(load, 30000);
