@@ -8,26 +8,31 @@
   <link rel="preconnect" href="https://a.espncdn.com" />
   <style>
     :root {
-      --bg: #0f1115;
-      --card: #1a1d24;
-      --card-hover: #22262f;
-      --border: #2a2f3a;
+      --bg: #0a0c10;
+      --bg-elev: #12151c;
+      --card: #161a22;
+      --card-hover: #1c212c;
+      --border: #2a3140;
+      --line: #3d4658;
       --text: #e8eaed;
-      --muted: #9aa0a6;
-      --accent: #8ab4f8;
-      --live: #f28b82;
-      --final: #81c995;
-      --upcoming: #8ab4f8;
-      --rank: #fdd663;
+      --muted: #8b93a0;
+      --accent: #7eb0ff;
+      --live: #ff7b72;
+      --final: #3dd68c;
       --gold: #f0c14b;
+      --rank: #f0c14b;
+      --glow: rgba(126, 176, 255, 0.15);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
+      background:
+        radial-gradient(1200px 600px at 50% -10%, rgba(126, 176, 255, 0.08), transparent 60%),
+        radial-gradient(800px 400px at 80% 100%, rgba(240, 193, 75, 0.05), transparent 50%),
+        var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding: 16px 18px 40px;
+      padding: 16px 18px 48px;
     }
     header {
       display: flex;
@@ -36,20 +41,28 @@
       justify-content: space-between;
       gap: 12px;
       margin-bottom: 12px;
-      padding-bottom: 12px;
+      padding-bottom: 14px;
       border-bottom: 1px solid var(--border);
     }
-    h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      background: linear-gradient(90deg, #fff 0%, #c5d4f0 50%, var(--gold) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
     .nav {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
     .nav a {
       text-decoration: none;
       color: var(--muted);
-      background: var(--card);
+      background: var(--bg-elev);
       border: 1px solid var(--border);
       border-radius: 999px;
       padding: 6px 12px;
@@ -59,21 +72,16 @@
     .nav a:hover { color: var(--text); border-color: #3a4050; }
     .nav a.active {
       color: var(--text);
-      border-color: #4a6fa5;
-      background: #1a2332;
+      border-color: rgba(126, 176, 255, 0.45);
+      background: rgba(126, 176, 255, 0.1);
     }
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-    }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     button {
-      background: var(--card);
+      background: var(--bg-elev);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 10px;
+      border-radius: 8px;
+      padding: 7px 12px;
       font-size: 0.85rem;
       cursor: pointer;
     }
@@ -82,92 +90,182 @@
     .legend {
       font-size: 0.78rem;
       color: var(--muted);
-      margin-bottom: 14px;
+      margin-bottom: 18px;
+    }
+
+    /* —— Bracket layout —— */
+    .bracket-scroll {
+      overflow-x: auto;
+      padding-bottom: 12px;
+      -webkit-overflow-scrolling: touch;
     }
     .bracket {
       display: grid;
-      grid-template-columns: repeat(4, minmax(220px, 1fr));
-      gap: 18px;
-      align-items: start;
-      overflow-x: auto;
-      padding-bottom: 8px;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 0 28px;
+      min-width: 980px;
+      align-items: stretch;
+      position: relative;
     }
     .round {
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      min-width: 220px;
+      min-width: 0;
     }
     .round-title {
-      font-size: 0.72rem;
+      font-size: 0.68rem;
       font-weight: 800;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--gold);
       text-align: center;
-      padding: 6px 8px;
-      border: 1px solid rgba(240, 193, 75, 0.25);
-      border-radius: 8px;
-      background: rgba(240, 193, 75, 0.06);
+      margin-bottom: 16px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      background: rgba(240, 193, 75, 0.08);
+      border: 1px solid rgba(240, 193, 75, 0.2);
     }
-    .round-games {
+    .round-body {
+      flex: 1;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      justify-content: space-around;
+      gap: 12px;
+      position: relative;
+      min-height: 520px;
     }
+    /* Connector rails between rounds */
+    .round:not(:last-child) .round-body::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: -15px;
+      width: 2px;
+      height: 100%;
+      background: linear-gradient(180deg, transparent, var(--line) 15%, var(--line) 85%, transparent);
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .slot {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .slot::before {
+      content: "";
+      position: absolute;
+      left: -14px;
+      top: 50%;
+      width: 12px;
+      height: 2px;
+      background: var(--line);
+      opacity: 0.5;
+      pointer-events: none;
+    }
+    .round:first-child .slot::before { display: none; }
+
     .game {
-      background: var(--card);
+      background: linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 40%), var(--card);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 11px;
+      border-radius: 12px;
+      padding: 10px 11px 9px;
       cursor: pointer;
-      transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.15s ease;
-      color: inherit;
-      display: block;
-      user-select: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .game::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
     }
     .game:hover {
-      background: var(--card-hover);
       border-color: #4a5568;
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
     }
-    .game.live { border-color: rgba(100, 210, 255, 0.55); }
-    .game.final { border-color: rgba(129, 201, 149, 0.35); }
+    .game.live {
+      border-color: rgba(255, 123, 114, 0.55);
+      box-shadow: 0 0 0 1px rgba(255, 123, 114, 0.15), 0 0 24px rgba(255, 123, 114, 0.08);
+    }
+    .game.final {
+      border-color: rgba(61, 214, 140, 0.35);
+    }
     .game.expanded {
-      border-color: rgba(138, 180, 248, 0.55);
-      box-shadow: 0 0 0 1px rgba(138, 180, 248, 0.25);
+      border-color: rgba(126, 176, 255, 0.55);
+      box-shadow: 0 0 0 1px rgba(126, 176, 255, 0.2), 0 12px 32px rgba(0,0,0,0.3);
+    }
+    .game.championship {
+      background: linear-gradient(160deg, rgba(240,193,75,0.1) 0%, var(--card) 50%);
+      border-color: rgba(240, 193, 75, 0.4);
+    }
+    .game.championship.expanded {
+      border-color: rgba(240, 193, 75, 0.65);
+      box-shadow: 0 0 0 1px rgba(240, 193, 75, 0.25), 0 12px 40px rgba(240, 193, 75, 0.08);
+    }
+
+    .game-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
     }
     .game-bowl {
-      font-size: 0.68rem;
+      font-size: 0.65rem;
       font-weight: 700;
       color: var(--gold);
-      margin-bottom: 6px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      letter-spacing: 0.02em;
+      line-height: 1.25;
+      min-width: 0;
+      flex: 1;
     }
+    .chev {
+      color: var(--muted);
+      font-size: 0.65rem;
+      transition: transform 0.18s ease;
+      flex-shrink: 0;
+      line-height: 1.4;
+    }
+    .game.expanded .chev { transform: rotate(180deg); }
+
     .game-meta {
       display: flex;
       justify-content: space-between;
       gap: 8px;
-      font-size: 0.68rem;
+      font-size: 0.65rem;
       color: var(--muted);
       margin-bottom: 8px;
     }
-    .game-meta .st-in { color: var(--live); font-weight: 700; }
-    .game-meta .st-post { color: var(--final); font-weight: 700; }
-    .game-meta .st-pre { color: var(--upcoming); font-weight: 600; }
+    .st-in { color: var(--live); font-weight: 700; }
+    .st-post { color: var(--final); font-weight: 700; }
+    .st-pre { color: var(--accent); font-weight: 600; }
+
+    .teams { display: flex; flex-direction: column; }
     .team {
       display: grid;
-      grid-template-columns: 22px 28px 1fr auto;
+      grid-template-columns: 20px 26px 1fr auto;
       gap: 7px;
       align-items: center;
-      padding: 5px 0;
+      padding: 6px 4px;
+      border-radius: 6px;
+      transition: background 0.12s ease;
     }
-    .team + .team { border-top: 1px solid var(--border); }
+    .team + .team {
+      border-top: 1px solid rgba(42, 49, 64, 0.9);
+    }
+    .team.winner {
+      background: rgba(61, 214, 140, 0.08);
+    }
     .team.winner .tname { color: #fff; font-weight: 700; }
-    .team.loser { opacity: 0.55; }
+    .team.loser { opacity: 0.5; }
     .seed {
-      font-size: 0.68rem;
+      font-size: 0.65rem;
       font-weight: 800;
       color: var(--rank);
       text-align: center;
@@ -176,7 +274,7 @@
       width: 26px;
       height: 26px;
       background: #fff;
-      border-radius: 5px;
+      border-radius: 6px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -184,44 +282,45 @@
     }
     .logo { width: 22px; height: 22px; object-fit: contain; }
     .tname {
-      font-size: 0.86rem;
+      font-size: 0.84rem;
       font-weight: 600;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      color: inherit;
+      text-decoration: none;
     }
+    .tname:hover { color: var(--accent); }
     .tscore {
-      font-size: 1rem;
+      font-size: 1.02rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
-      min-width: 1.4em;
+      min-width: 1.5em;
       text-align: right;
     }
+
     .expand-panel {
       display: none;
       margin-top: 10px;
       padding-top: 10px;
       border-top: 1px solid var(--border);
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
+      animation: fadeIn 0.18s ease;
     }
-    .game.expanded .expand-panel {
-      display: flex;
+    .game.expanded .expand-panel { display: flex; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
     }
     .expand-row {
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       color: var(--muted);
       line-height: 1.4;
     }
     .expand-row strong {
       color: var(--text);
       font-weight: 600;
-    }
-    .expand-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 2px;
     }
     .expand-actions a {
       color: var(--accent);
@@ -230,39 +329,54 @@
       text-decoration: none;
     }
     .expand-actions a:hover { text-decoration: underline; }
-    .chev {
-      float: right;
-      color: var(--muted);
-      font-size: 0.7rem;
-      transition: transform 0.15s ease;
-    }
-    .game.expanded .chev { transform: rotate(180deg); }
-    .empty, .error {
-      padding: 28px 16px;
+
+    .empty-slot {
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 28px 12px;
       text-align: center;
       color: var(--muted);
-      font-size: 0.9rem;
+      font-size: 0.8rem;
+      background: rgba(255,255,255,0.01);
+    }
+
+    .empty, .error {
+      padding: 36px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.95rem;
     }
     .error {
-      background: #3c1f1f;
+      background: #2a1515;
       border: 1px solid #5c2b2b;
-      border-radius: 10px;
-      color: #f28b82;
+      border-radius: 12px;
+      color: #ff7b72;
     }
     footer {
-      margin-top: 20px;
+      margin-top: 28px;
       font-size: 0.7rem;
       color: var(--muted);
       text-align: center;
     }
+
     @media (max-width: 900px) {
-      .bracket { grid-template-columns: 1fr; }
+      .bracket {
+        min-width: 0;
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
+      .round-body {
+        min-height: 0;
+        gap: 12px;
+      }
+      .round:not(:last-child) .round-body::after { display: none; }
+      .slot::before { display: none; }
     }
   </style>
 </head>
 <body>
   <header>
-    <h1>CFP Bracket</h1>
+    <h1>College Football Playoff</h1>
     <div class="toolbar">
       <button id="refresh" type="button">↻ Refresh</button>
       <span class="status-bar" id="updated">Loading…</span>
@@ -276,15 +390,14 @@
     <a href="results.html">Results</a>
   </nav>
 
-  <p class="legend">College Football Playoff · click a game to expand details · auto-refreshes every 30s</p>
+  <p class="legend">12-team playoff · click a matchup to expand · updates every 30s</p>
   <div id="content"><div class="empty">Loading bracket…</div></div>
-  <footer>Data via ESPN · First Round · Quarterfinals · Semifinals · Championship</footer>
+  <footer>Data via ESPN</footer>
 
   <script>
     const content = document.getElementById("content");
     const updatedEl = document.getElementById("updated");
     const API = "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?limit=150&groups=80&seasontype=3";
-    /** Remember which games were expanded across refreshes */
     const expandedIds = new Set();
 
     function escapeHtml(str) {
@@ -309,8 +422,11 @@
     function shortBowl(h) {
       if (!h) return "";
       return h
-        .replace(/^College Football Playoff\s+/i, "CFP ")
-        .replace(/\s+Presented by\s+.+$/i, "");
+        .replace(/^College Football Playoff\s+/i, "")
+        .replace(/\s+Presented by\s+.+$/i, "")
+        .replace(/^Quarterfinal at the\s+/i, "")
+        .replace(/^Semifinal at the\s+/i, "")
+        .trim();
     }
     function rankOf(c) {
       const r = c?.curatedRank?.current;
@@ -342,8 +458,7 @@
       return `https://www.espn.com/college-football/game?gameId=${event.id}`;
     }
     function networkText(comp) {
-      const names = (comp.broadcasts || []).flatMap(b => b.names || []);
-      return names[0] || "";
+      return ((comp.broadcasts || []).flatMap(b => b.names || []))[0] || "";
     }
     function venueText(comp) {
       const v = comp?.venue;
@@ -377,10 +492,8 @@
       }
       return {
         id: String(event.id),
-        event,
-        comp,
         headline: h,
-        bowl: shortBowl(h),
+        bowl: shortBowl(h) || "CFP Game",
         round,
         state,
         date: event.date,
@@ -403,18 +516,15 @@
       const logo = isTbd ? "" : logoUrl(team);
       const teamHref = team.id ? `team.html?id=${team.id}` : "";
       const nameHtml = teamHref
-        ? `<a class="tname" href="${teamHref}" style="color:inherit;text-decoration:none;" onclick="event.stopPropagation()">${escapeHtml(name)}</a>`
+        ? `<a class="tname" href="${teamHref}" onclick="event.stopPropagation()">${escapeHtml(name)}</a>`
         : `<div class="tname">${escapeHtml(name)}</div>`;
       return `
         <div class="team ${win ? "winner" : ""} ${loss ? "loser" : ""}">
           <div class="seed">${seed && seed < 99 ? seed : "·"}</div>
-          <div class="logo-wrap">
-            ${logo ? `<img class="logo" src="${logo}" alt="" loading="lazy" />` : ""}
-          </div>
+          <div class="logo-wrap">${logo ? `<img class="logo" src="${logo}" alt="" loading="lazy" />` : ""}</div>
           ${nameHtml}
           <div class="tscore">${showScore ? escapeHtml(String(score)) : ""}</div>
-        </div>
-      `;
+        </div>`;
     }
     function expandPanelHtml(g) {
       const teamsLine = g.competitors.map(c => {
@@ -423,7 +533,7 @@
         const name = t.displayName || t.shortDisplayName || "TBD";
         const sc = scoreOf(c);
         const ha = c.homeAway === "home" ? "Home" : c.homeAway === "away" ? "Away" : "";
-        return `${seed && seed < 99 ? "#" + seed + " " : ""}${name}${ha ? " (" + ha + ")" : ""}${sc != null && g.state !== "pre" ? " — " + sc : ""}`;
+        return `${seed && seed < 99 ? "#" + seed + " " : ""}${escapeHtml(name)}${ha ? " · " + ha : ""}${sc != null && g.state !== "pre" ? " — " + escapeHtml(String(sc)) : ""}`;
       }).join("<br>");
       const linkLabel = g.state === "post" ? "Box Score →" : "Gamecast →";
       return `
@@ -435,27 +545,42 @@
           <div class="expand-actions">
             <a href="${g.href}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${linkLabel}</a>
           </div>
-        </div>
-      `;
+        </div>`;
     }
-    function gameCardHtml(g) {
+    function gameCardHtml(g, isChamp) {
       const isExp = expandedIds.has(g.id);
+      const classes = [
+        "game",
+        g.state === "in" ? "live" : "",
+        g.state === "post" ? "final" : "",
+        isExp ? "expanded" : "",
+        isChamp ? "championship" : ""
+      ].filter(Boolean).join(" ");
       return `
-        <div class="game ${g.state === "in" ? "live" : ""} ${g.state === "post" ? "final" : ""} ${isExp ? "expanded" : ""}"
-             data-id="${g.id}" role="button" tabindex="0" aria-expanded="${isExp ? "true" : "false"}">
-          <span class="chev">▼</span>
-          <div class="game-bowl" title="${escapeHtml(g.headline)}">${escapeHtml(g.bowl || "CFP Game")}</div>
+        <div class="${classes}" data-id="${g.id}" role="button" tabindex="0" aria-expanded="${isExp ? "true" : "false"}">
+          <div class="game-top">
+            <div class="game-bowl" title="${escapeHtml(g.headline)}">${escapeHtml(g.bowl)}</div>
+            <span class="chev">▼</span>
+          </div>
           <div class="game-meta">
             <span class="st-${g.state}">${escapeHtml(g.statusText)}</span>
             <span>${escapeHtml(g.network)}</span>
           </div>
-          ${g.competitors.map(c => teamRowHtml(c, g.state)).join("")}
+          <div class="teams">${g.competitors.map(c => teamRowHtml(c, g.state)).join("")}</div>
           ${expandPanelHtml(g)}
-        </div>
-      `;
+        </div>`;
     }
-    function sortRoundGames(games) {
+    function sortRound(games) {
       return [...games].sort((a, b) => new Date(a.date) - new Date(b.date));
+    }
+    function slotsHtml(games, count, isChamp) {
+      const list = sortRound(games);
+      const cells = [];
+      for (let i = 0; i < count; i++) {
+        if (list[i]) cells.push(`<div class="slot">${gameCardHtml(list[i], isChamp)}</div>`);
+        else cells.push(`<div class="slot"><div class="empty-slot">TBD</div></div>`);
+      }
+      return cells.join("");
     }
     function wireExpand() {
       content.querySelectorAll(".game").forEach(el => {
@@ -467,7 +592,6 @@
           else expandedIds.delete(id);
         };
         el.addEventListener("click", (e) => {
-          // ignore pure link clicks inside
           if (e.target.closest("a")) return;
           toggle();
         });
@@ -481,35 +605,36 @@
     }
     function render(games) {
       const by = {
-        first: sortRoundGames(games.filter(g => g.round === "first")),
-        quarter: sortRoundGames(games.filter(g => g.round === "quarter")),
-        semi: sortRoundGames(games.filter(g => g.round === "semi")),
-        final: sortRoundGames(games.filter(g => g.round === "final"))
+        first: games.filter(g => g.round === "first"),
+        quarter: games.filter(g => g.round === "quarter"),
+        semi: games.filter(g => g.round === "semi"),
+        final: games.filter(g => g.round === "final")
       };
       if (!games.length) {
-        content.innerHTML = `<div class="empty">No CFP games found in the current scoreboard.</div>`;
+        content.innerHTML = `<div class="empty">No CFP games found yet.</div>`;
         return;
       }
       content.innerHTML = `
-        <div class="bracket">
-          <section class="round">
-            <div class="round-title">First Round</div>
-            <div class="round-games">${by.first.map(gameCardHtml).join("") || '<div class="empty">—</div>'}</div>
-          </section>
-          <section class="round">
-            <div class="round-title">Quarterfinals</div>
-            <div class="round-games">${by.quarter.map(gameCardHtml).join("") || '<div class="empty">—</div>'}</div>
-          </section>
-          <section class="round">
-            <div class="round-title">Semifinals</div>
-            <div class="round-games">${by.semi.map(gameCardHtml).join("") || '<div class="empty">—</div>'}</div>
-          </section>
-          <section class="round">
-            <div class="round-title">Championship</div>
-            <div class="round-games">${by.final.map(gameCardHtml).join("") || '<div class="empty">—</div>'}</div>
-          </section>
-        </div>
-      `;
+        <div class="bracket-scroll">
+          <div class="bracket">
+            <section class="round">
+              <div class="round-title">First Round</div>
+              <div class="round-body">${slotsHtml(by.first, 4, false)}</div>
+            </section>
+            <section class="round">
+              <div class="round-title">Quarterfinals</div>
+              <div class="round-body">${slotsHtml(by.quarter, 4, false)}</div>
+            </section>
+            <section class="round">
+              <div class="round-title">Semifinals</div>
+              <div class="round-body">${slotsHtml(by.semi, 2, false)}</div>
+            </section>
+            <section class="round">
+              <div class="round-title">Championship</div>
+              <div class="round-body">${slotsHtml(by.final, 1, true)}</div>
+            </section>
+          </div>
+        </div>`;
       wireExpand();
     }
     async function load() {
@@ -519,7 +644,7 @@
         const data = await res.json();
         const games = (data.events || []).map(parseGame).filter(Boolean);
         render(games);
-        updatedEl.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })} · ${games.length} CFP games`;
+        updatedEl.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })} · ${games.length} games`;
       } catch (err) {
         content.innerHTML = `<div class="error">Failed to load bracket. ${escapeHtml(err.message)}</div>`;
         updatedEl.textContent = "Error";
