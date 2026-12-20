@@ -406,23 +406,6 @@
       gap: 8px;
     }
 
-
-    .bowl-name {
-      font-size: 0.7rem;
-      font-weight: 700;
-      color: #f0c14b;
-      letter-spacing: 0.02em;
-      line-height: 1.25;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      padding: 0 1px;
-    }
-
-    body.compact .bowl-name {
-      font-size: 0.62rem;
-    }
-
     .card-header-left {
       display: flex;
       align-items: center;
@@ -934,8 +917,9 @@
   </header>
 
   <nav class="nav" aria-label="Site">
-    <a href="cfb-scores.html" class="active">Scores</a>
-    <a href="bracket.html">CFP Bracket</a>
+    <a href="index.html" class="active">Scores</a>
+    <a href="watch.html">Watch Guide</a>
+    <a href="results.html">Results</a>
   </nav>
 
   <div class="hidden-bar" id="hiddenBar" hidden>
@@ -1238,23 +1222,6 @@
       return names[0] || "";
     }
 
-    function eventHeadline(competition) {
-      const notes = competition?.notes || [];
-      const eventNote = notes.find(n => n.type === "event" && n.headline) || notes.find(n => n.headline);
-      return eventNote?.headline || "";
-    }
-
-    /** Shorten long CFP / bowl headlines for the card without losing the bowl identity. */
-    function displayBowlName(headline) {
-      if (!headline) return "";
-      let s = headline.trim();
-      s = s.replace(/^College Football Playoff\s+/i, "CFP ");
-      s = s.replace(/\s+Presented by\s+.+$/i, "");
-      // Common long sponsor prefixes — keep the bowl identity
-      s = s.replace(/^(Union Home Mortgage|CURE Auto Insurance|StaffDNA|Radiance Technologies|TransPerfect|IS4S|Sanders Grossman Law|Famous Idaho Potato)\s+/i, "");
-      return s;
-    }
-
     function gameLink(event) {
       const links = event.links || [];
       const gamecast = links.find(l => (l.rel || []).includes("live") || l.text === "Gamecast");
@@ -1545,8 +1512,6 @@
       const situation = comp.situation;
       const possessionId = situation?.possession;
       const isRedZone = isLive && !!situation?.isRedZone;
-      const bowlFull = eventHeadline(comp);
-      const bowlLabel = displayBowlName(bowlFull);
       const { justScoredTeams, anyScored } = detectScoreChanges(event);
       const competitors = sortedCompetitors(comp);
 
@@ -1613,7 +1578,6 @@
             </div>
             <span class="network">${networkText(comp)}</span>
           </div>
-          ${bowlLabel ? `<div class="bowl-name" title="${escapeHtml(bowlFull)}">${escapeHtml(bowlLabel)}</div>` : ""}
           <div class="teams">
             ${teamRows}
           </div>
@@ -1689,24 +1653,6 @@
       }
       const networkEl = card.querySelector(".network");
       if (networkEl) networkEl.textContent = networkText(comp);
-
-      // Bowl / CFP label
-      const bowlFull = eventHeadline(comp);
-      const bowlLabel = displayBowlName(bowlFull);
-      let bowlEl = card.querySelector(".bowl-name");
-      if (bowlLabel) {
-        if (!bowlEl) {
-          bowlEl = document.createElement("div");
-          bowlEl.className = "bowl-name";
-          const teams = card.querySelector(".teams");
-          if (teams) card.insertBefore(bowlEl, teams);
-          else card.appendChild(bowlEl);
-        }
-        bowlEl.textContent = bowlLabel;
-        bowlEl.title = bowlFull;
-      } else if (bowlEl) {
-        bowlEl.remove();
-      }
 
       // Teams: update possession, record, score — never touch logo imgs
       const rows = card.querySelectorAll(".team-row");
