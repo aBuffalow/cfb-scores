@@ -77,8 +77,10 @@
     const params = new URLSearchParams(location.search);
     const teamId = params.get("id");
 
-    function escapeHtml(s) {
-      return String(s ?? "").replace(/&/g,"&").replace(/</g,"<").replace(/>/g,">").replace(/"/g,""");
+    function escapeHtml(str) {
+      const d = document.createElement("div");
+      d.textContent = String(str ?? "");
+      return d.innerHTML;
     }
     function scoreValue(s) {
       if (s == null) return null;
