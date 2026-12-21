@@ -5,7 +5,9 @@ const expandedIds = new Set();
 const teamCache = new Map();
 const teamInflight = new Map();
 function escapeHtml(str) {
-return String(str ?? "").replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">").replace(/"/g, """);
+const d = document.createElement("div");
+d.textContent = String(str ?? "");
+return d.innerHTML;
 }
 function logoUrl(team) {
 if (!team) return "";
