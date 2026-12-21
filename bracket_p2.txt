@@ -1,0 +1,235 @@
+const content = document.getElementById("content");
+const updatedEl = document.getElementById("updated");
+const API = "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?limit=150&groups=80&seasontype=3";
+const expandedIds = new Set();
+const teamCache = new Map();
+const teamInflight = new Map();
+function escapeHtml(str) {
+return String(str ?? "").replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">").replace(/"/g, """);
+}
+function logoUrl(team) {
+if (!team) return "";
+if (team.logo) return team.logo;
+if (team.logos?.length) return team.logos[0].href;
+if (team.id) return `https://a.espncdn.com/i/teamlogos/ncaa/500/${team.id}.png`;
+return "";
+}
+function headline(comp) {
+const notes = comp?.notes || [];
+const n = notes.find(x => x.type === "event" && x.headline) || notes.find(x => x.headline);
+return n?.headline || "";
+}
+function shortBowl(h) {
+if (!h) return "";
+return h.replace(/^College Football Playoff\s+/i, "").replace(/\s+Presented by\s+.+$/i, "").replace(/^Quarterfinal at the\s+/i, "").replace(/^Semifinal at the\s+/i, "").trim();
+}
+function rankOf(c) {
+const r = c?.curatedRank?.current;
+if (r && r < 99) return r;
+return null;
+}
+function scoreOf(c) {
+if (c?.score == null || c.score === "") return null;
+if (typeof c.score === "object") return c.score.displayValue ?? c.score.value ?? null;
+return c.score;
+}
+function recordSummary(c) {
+const recs = c?.records || [];
+const overall = recs.find(r => r.type === "total") || recs.find(r => r.name === "overall");
+return overall?.summary || "";
+}
+function classifyRound(h) {
+const s = (h || "").toLowerCase();
+if (s.includes("national championship") || s.includes("championship presented")) return "final";
+if (s.includes("semifinal")) return "semi";
+if (s.includes("quarterfinal")) return "quarter";
+if (s.includes("first round")) return "first";
+return null;
+}
+function gameLink(event, state) {
+const links = event.links || [];
+if (state === "post") {
+const box = links.find(l => (l.rel || []).includes("boxscore") || l.text === "Box Score");
+if (box) return box.href;
+return `https://www.espn.com/college-football/boxscore/_/gameId/${event.id}`;
+}
+const g = links.find(l => (l.rel || []).includes("live") || l.text === "Gamecast");
+if (g) return g.href;
+return `https://www.espn.com/college-football/game?gameId=${event.id}`;
+}
+function networkText(comp) {
+return ((comp.broadcasts || []).flatMap(b => b.names || []).filter(Boolean)).join(", ") || "";
+}
+function parseGames(data) {
+const events = data.events || [];
+const games = [];
+for (const event of events) {
+const comp = event.competitions?.[0];
+if (!comp) continue;
+const status = event.status || comp.status || {};
+const state = status.type?.state || "pre";
+const statusText = status.type?.shortDetail || status.type?.detail || "";
+const h = headline(comp);
+const round = classifyRound(h) || classifyRound(event.name || "") || "first";
+const competitors = (comp.competitors || []).slice().sort((a, b) => {
+const ha = a.homeAway === "home" ? 1 : 0;
+const hb = b.homeAway === "home" ? 1 : 0;
+return ha - hb;
+});
+games.push({
+id: String(event.id),
+name: event.name || event.shortName || "",
+bowl: shortBowl(h),
+round,
+state,
+statusText,
+network: networkText(comp),
+venue: comp.venue?.fullName || "",
+href: gameLink(event, state),
+competitors
+});
+}
+return games;
+}
+function teamRowHtml(c, state) {
+if (!c?.team) {
+return `<div class="team"><div class="seed">·</div><div class="logo-wrap"></div><div class="tname">TBD</div><div class="tscore"></div></div>`;
+}
+const seed = rankOf(c);
+const logo = logoUrl(c.team);
+const name = c.team.shortDisplayName || c.team.abbreviation || c.team.displayName || "Team";
+const tid = c.team.id || c.id;
+const score = scoreOf(c);
+const showScore = state === "in" || state === "post";
+const win = c.winner === true;
+const loss = c.winner === false;
+const nameHtml = tid
+? `<div class="tname"><a href="team.html?id=${tid}" onclick="event.stopPropagation()">${escapeHtml(name)}</a></div>`
+: `<div class="tname">${escapeHtml(name)}</div>`;
+return `<div class="team ${win ? "winner" : ""} ${loss ? "loser" : ""}">
+<div class="seed">${seed && seed < 99 ? seed : "·"}</div>
+<div class="logo-wrap">${logo ? `<img class="logo" src="${logo}" alt="" loading="lazy" />` : ""}</div>
+${nameHtml}
+<div class="tscore">${showScore ? escapeHtml(String(score)) : ""}</div>
+</div>`;
+}
+function pickStat(categories, names) {
+const want = names.map(n => n.toLowerCase());
+for (const cat of categories || []) {
+for (const s of cat.stats || []) {
+const key = (s.name || "").toLowerCase();
+if (want.includes(key)) {
+return {
+display: s.displayValue ?? s.perGameDisplayValue ?? (s.value != null ? String(s.value) : "—"),
+value: typeof s.value === "number" ? s.value : parseFloat(String(s.displayValue || "").replace(/,/g, ""))
+};
+}
+}
+}
+return { display: "—", value: NaN };
+}
+function recordItemStats(teamPayload) {
+const items = teamPayload?.team?.record?.items || [];
+const total = items.find(i => i.type === "total") || items[0];
+const map = {};
+for (const s of total?.stats || []) map[s.name] = s.value;
+return map;
+}
+function bundleFromCompetitor(c) {
+if (!c?.team) return null;
+const team = c.team;
+const id = String(team.id || c.id || "");
+if (!id) return null;
+const recs = c.records || [];
+const overall = recs.find(r => r.type === "total") || recs.find(r => r.name === "overall");
+const home = recs.find(r => r.type === "home");
+const road = recs.find(r => r.type === "road");
+const vsconf = recs.find(r => r.type === "vsconf" || (r.name || "").toLowerCase().includes("conf"));
+const seed = rankOf(c);
+return {
+id,
+displayName: team.displayName || team.shortDisplayName || "Team",
+shortName: team.shortDisplayName || team.abbreviation || "Team",
+standing: "",
+logo: logoUrl(team),
+record: overall?.summary || "",
+homeRecord: home?.summary || "",
+roadRecord: road?.summary || "",
+confRecord: vsconf?.summary || "",
+playoffSeed: seed,
+ppg: null, papg: null, pointDiff: null, wins: null, losses: null, winPct: null, streak: null,
+passYpg: "—", passYpgVal: NaN, rushYpg: "—", rushYpgVal: NaN,
+thirdDown: "—", thirdDownVal: NaN, sacks: "—", sacksVal: NaN,
+ints: "—", intsVal: NaN, totalPoints: "—", totalPointsVal: NaN,
+fromScoreboard: true
+};
+}
+async function fetchTeamBundle(teamId) {
+const id = String(teamId || "");
+if (!id || id === "undefined" || id === "null") return null;
+if (teamCache.has(id)) return teamCache.get(id);
+if (teamInflight.has(id)) return teamInflight.get(id);
+const p = (async () => {
+try {
+const teamUrl = `https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/${encodeURIComponent(id)}`;
+const statsUrl = `https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/${encodeURIComponent(id)}/statistics`;
+const [teamRes, statsRes] = await Promise.all([
+fetch(teamUrl).catch(err => ({ ok: false, error: err })),
+fetch(statsUrl).catch(err => ({ ok: false, error: err }))
+]);
+if (!teamRes.ok) throw new Error(`team HTTP ${teamRes.status || "network"}`);
+const teamJson = await teamRes.json();
+let statsJson = null;
+if (statsRes && statsRes.ok) {
+try { statsJson = await statsRes.json(); } catch (_) { statsJson = null; }
+}
+const categories = statsJson?.results?.stats?.categories || [];
+const rec = recordItemStats(teamJson);
+const pass = pickStat(categories, ["netPassingYardsPerGame"]);
+const rush = pickStat(categories, ["rushingYardsPerGame"]);
+const third = pickStat(categories, ["thirdDownConvPct"]);
+const sacks = pickStat(categories, ["sacks"]);
+const defCats = (categories || []).filter(c => /defensive/i.test(c.name || c.displayName || ""));
+const defInt = pickStat(defCats.length ? defCats : categories, ["interceptions", "totalInterceptions"]);
+const bundle = {
+id,
+displayName: teamJson.team?.displayName || teamJson.team?.shortDisplayName || "Team",
+shortName: teamJson.team?.shortDisplayName || teamJson.team?.abbreviation || "Team",
+standing: teamJson.team?.standingSummary || "",
+logo: logoUrl(teamJson.team),
+record: teamJson.team?.record?.items?.[0]?.summary || "",
+homeRecord: "", roadRecord: "", confRecord: "",
+playoffSeed: rec.playoffSeed > 0 && rec.playoffSeed < 99 ? Math.round(rec.playoffSeed) : null,
+ppg: rec.avgPointsFor,
+papg: rec.avgPointsAgainst,
+pointDiff: rec.pointDifferential ?? rec.differential,
+wins: rec.wins,
+losses: rec.losses,
+winPct: rec.winPercent,
+streak: rec.streak,
+passYpg: pass.display, passYpgVal: pass.value,
+rushYpg: rush.display, rushYpgVal: rush.value,
+thirdDown: third.display, thirdDownVal: third.value,
+sacks: sacks.display, sacksVal: sacks.value,
+ints: defInt.display, intsVal: defInt.value,
+totalPoints: pickStat(categories, ["totalPoints"]).display,
+totalPointsVal: pickStat(categories, ["totalPoints"]).value,
+fromScoreboard: false
+};
+teamCache.set(id, bundle);
+return bundle;
+} catch (err) {
+console.warn("team fetch failed", id, err);
+return null;
+} finally {
+teamInflight.delete(id);
+}
+})();
+teamInflight.set(id, p);
+return p;
+}
+function fmtNum(v, digits = 1) {
+if (v == null || Number.isNaN(v)) return "—";
+if (typeof v === "string") return v;
+return Number.isInteger(v) ? String(v) : v.toFixed(digits);
+}
