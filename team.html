@@ -1,1 +1,239 @@
-PLACEHOLDER_WILL_REPLACE
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CFB Team Schedule</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://a.espncdn.com" />
+  <style>
+    :root {
+      --bg: #0f1115; --card: #1a1d24; --card-hover: #22262f; --border: #2a2f3a;
+      --text: #e8eaed; --muted: #9aa0a6; --accent: #8ab4f8; --live: #f28b82;
+      --final: #81c995; --win: #81c995; --loss: #f28b82; --rank: #fdd663;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 16px 20px 40px; }
+    .page { max-width: 960px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+    .nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+    .nav a { text-decoration: none; color: var(--muted); background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 0.8rem; font-weight: 600; }
+    .nav a:hover { color: var(--text); border-color: #3a4050; }
+    .team-hero { display: flex; align-items: center; gap: 18px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 22px; }
+    .hero-logo { width: 72px; height: 72px; background: #fff; border-radius: 12px; padding: 6px; object-fit: contain; flex-shrink: 0; }
+    .hero-meta h2 { font-size: 1.45rem; font-weight: 700; margin-bottom: 6px; letter-spacing: -0.02em; }
+    .hero-meta p { font-size: 0.9rem; color: var(--muted); line-height: 1.4; }
+    .hero-meta .record { color: var(--text); font-weight: 700; }
+    .schedule-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+    .schedule-head { display: none; grid-template-columns: 56px 90px minmax(0, 1.4fr) minmax(0, 1fr) 90px 130px; gap: 12px; padding: 10px 16px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); background: #151821; }
+    .week-divider { padding: 10px 16px 6px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); background: #14171e; border-top: 1px solid var(--border); }
+    .week-divider:first-child { border-top: none; }
+    .game { display: grid; grid-template-columns: 56px 72px minmax(0, 1fr); gap: 10px 12px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--border); text-decoration: none; color: inherit; transition: background 0.12s ease; }
+    .game:hover { background: var(--card-hover); }
+    .result-pill { width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.02em; }
+    .result-pill.W { background: rgba(129, 201, 149, 0.18); color: var(--win); }
+    .result-pill.L { background: rgba(242, 139, 130, 0.18); color: var(--loss); }
+    .result-pill.T { background: #2a2f3a; color: var(--muted); }
+    .result-pill.live { background: rgba(242, 139, 130, 0.18); color: var(--live); font-size: 0.58rem; letter-spacing: 0.03em; }
+    .result-pill.pre { background: #2a2f3a; color: var(--muted); font-size: 0.7rem; }
+    .ha { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+    .opp-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .opp-logo { width: 32px; height: 32px; background: #fff; border-radius: 6px; padding: 2px; object-fit: contain; flex-shrink: 0; }
+    .opp-name { font-size: 0.95rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .score-side { text-align: right; }
+    .score { font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .when { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .meta-desktop { display: none; font-size: 0.8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .meta-mobile { display: flex; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; font-size: 0.75rem; color: var(--muted); }
+    .empty, .error { padding: 28px 16px; text-align: center; color: var(--muted); }
+    .error { color: var(--live); }
+    footer { margin-top: 18px; font-size: 0.75rem; color: var(--muted); text-align: center; }
+    @media (min-width: 720px) {
+      .schedule-head { display: grid; }
+      .game { grid-template-columns: 56px 90px minmax(0, 1.4fr) minmax(0, 1fr) 90px 130px; }
+      .meta-desktop { display: block; }
+      .meta-mobile { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <h1 id="title">Team Schedule</h1>
+      <div class="nav">
+        <a href="index.html">Scores</a>
+        <a href="bracket.html">Bracket</a>
+        <a href="watch.html">Watch</a>
+        <a href="results.html">Results</a>
+      </div>
+    </header>
+    <div id="content"><div class="empty">Loading schedule…</div></div>
+    <footer>Season schedule via ESPN · Click a game for Gamecast / Box Score</footer>
+  </div>
+  <script>
+    const content = document.getElementById("content");
+    const titleEl = document.getElementById("title");
+    const params = new URLSearchParams(location.search);
+    const teamId = params.get("id");
+
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/&/g,"&").replace(/</g,"<").replace(/>/g,">").replace(/"/g,""");
+    }
+    function scoreValue(s) {
+      if (s == null) return null;
+      if (typeof s === "object") return s.displayValue ?? s.value ?? null;
+      return s;
+    }
+    function logoUrl(team) {
+      if (!team) return "";
+      return team.logo || (team.logos && team.logos[0] && team.logos[0].href) || "";
+    }
+    function eventHeadline(comp) {
+      const notes = comp?.notes || [];
+      for (const n of notes) {
+        if (n && n.headline) return n.headline;
+      }
+      return "";
+    }
+    function displayBowlName(h) {
+      if (!h) return "";
+      return String(h).replace(/\s+Game$/i, "").trim();
+    }
+    function gameHref(event, state) {
+      const id = event.id;
+      if (!id) return "#";
+      const base = state === "post"
+        ? `https://www.espn.com/college-football/boxscore/_/gameId/${id}`
+        : `https://www.espn.com/college-football/game/_/gameId/${id}`;
+      return base;
+    }
+
+    function render(data) {
+      const team = data.team || {};
+      const events = data.events || [];
+      const displayName = team.displayName || team.shortDisplayName || "Team";
+      titleEl.textContent = displayName + " Schedule";
+      const logo = logoUrl(team);
+      const record = team.recordSummary || "";
+      let html = `
+        <div class="team-hero">
+          ${logo ? `<img class="hero-logo" src="${logo}" alt="" />` : ""}
+          <div class="hero-meta">
+            <h2>${escapeHtml(displayName)}</h2>
+            <p><span class="record">${escapeHtml(record || "—")}</span>${team.standingSummary ? " · " + escapeHtml(team.standingSummary) : ""}</p>
+          </div>
+        </div>`;
+      if (!events.length) {
+        html += `<div class="empty">No games found for this team.</div>`;
+        content.innerHTML = html;
+        return;
+      }
+      html += `<div class="schedule-wrap">`;
+      html += `<div class="schedule-head"><div>Res</div><div>H/A</div><div>Opponent</div><div>Details</div><div>Score</div><div>When</div></div>`;
+      let lastWeek = null;
+      for (const event of events) {
+        const comp = event.competitions && event.competitions[0];
+        if (!comp) continue;
+        const competitors = comp.competitors || [];
+        const self = competitors.find(c => String(c.id) === String(teamId) || String(c.team?.id) === String(teamId));
+        const opp = competitors.find(c => c !== self) || competitors.find(c => String(c.team?.id) !== String(teamId));
+        const status = event.status || comp.status || {};
+        const state = (status.type && status.type.state) || "pre";
+        const statusDetail = status.type?.detail || status.type?.shortDetail || "";
+        const date = event.date ? new Date(event.date) : null;
+        const when = state === "pre" && date
+          ? date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+          : (statusDetail || (date ? date.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "—"));
+        const homeAway = self?.homeAway || "";
+        const ha = homeAway === "home" ? "Home" : homeAway === "away" ? "Away" : "";
+        const haShort = homeAway === "home" ? "vs" : homeAway === "away" ? "@" : "·";
+        const oppTeam = opp?.team || {};
+        const oppName = oppTeam.displayName || oppTeam.shortDisplayName || oppTeam.abbreviation || "TBD";
+        const oppLogo = logoUrl(oppTeam);
+        const selfScore = scoreValue(self?.score);
+        const oppScore = scoreValue(opp?.score);
+        let scoreLine = "—";
+        let pillClass = "pre";
+        let pillText = "—";
+        if (state === "in") { pillClass = "live"; pillText = "LIVE"; scoreLine = `${selfScore ?? 0}–${oppScore ?? 0}`; }
+        else if (state === "post") {
+          const won = self?.winner === true;
+          const lost = opp?.winner === true || (self?.winner === false);
+          pillClass = won ? "W" : lost ? "L" : "T";
+          pillText = pillClass;
+          scoreLine = `${selfScore ?? 0}–${oppScore ?? 0}`;
+        }
+        const network = (comp.broadcasts || []).map(b => (b.names || []).join("/")).filter(Boolean).join(", ") || "";
+        const venue = comp.venue?.fullName || "";
+        const bowl = displayBowlName(eventHeadline(comp));
+        const details = [bowl, network, venue].filter(Boolean).join(" · ") || "—";
+        const weekLabel = event.week?.text || event.season?.slug || "";
+        if (weekLabel && weekLabel !== lastWeek) {
+          lastWeek = weekLabel;
+          html += `<div class="week-divider">${escapeHtml(weekLabel)}</div>`;
+        }
+        html += `
+          <a class="game" href="${gameHref(event, state)}" target="_blank" rel="noopener">
+            <div><div class="result-pill ${pillClass}">${pillText}</div></div>
+            <div class="ha">${haShort} <span style="color:var(--muted);font-weight:500">(${ha || "—"})</span></div>
+            <div class="opp-row">
+              ${oppLogo ? `<img class="opp-logo" src="${oppLogo}" alt="" loading="lazy" />` : ""}
+              <div class="opp-name">${escapeHtml(oppName)}</div>
+            </div>
+            <div class="meta-desktop" title="${escapeHtml(details)}">${escapeHtml(details)}</div>
+            <div class="score-side"><div class="score">${escapeHtml(String(scoreLine))}</div></div>
+            <div class="score-side"><div class="when">${escapeHtml(when)}</div></div>
+            <div class="meta-mobile">
+              <span>${escapeHtml(when)}</span>
+              ${network ? `<span>${escapeHtml(network)}</span>` : ""}
+              ${venue ? `<span>${escapeHtml(venue)}</span>` : ""}
+            </div>
+          </a>`;
+      }
+      html += `</div>`;
+      content.innerHTML = html;
+    }
+
+    async function fetchSchedule(teamId, query) {
+      const qs = new URLSearchParams(query).toString();
+      const url = `https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/${encodeURIComponent(teamId)}/schedule${qs ? "?" + qs : ""}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    async function load() {
+      if (!teamId) {
+        content.innerHTML = `<div class="error">Missing team id. Open a team from the Scores page.</div>`;
+        return;
+      }
+      try {
+        const year = new Date().getFullYear();
+        const attempts = [
+          { seasontype: 2, season: year },
+          { seasontype: 3, season: year },
+          { seasontype: 2 },
+          { seasontype: 3 },
+          { season: year },
+          {}
+        ];
+        const results = await Promise.all(attempts.map(q => fetchSchedule(teamId, q).catch(() => null)));
+        const byId = new Map();
+        let base = {};
+        for (const data of results) {
+          if (!data) continue;
+          if (!base.team && data.team) base = data;
+          for (const ev of data.events || []) byId.set(String(ev.id), ev);
+        }
+        const events = [...byId.values()].sort((a, b) => new Date(a.date) - new Date(b.date));
+        if (!events.length) throw new Error("No games returned");
+        render({ ...base, events, team: base.team });
+      } catch (err) {
+        content.innerHTML = `<div class="error">Failed to load schedule. ${escapeHtml(err.message)}</div>`;
+      }
+    }
+    load();
+  </script>
+</body>
+</html>
