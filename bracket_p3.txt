@@ -1,0 +1,215 @@
+function tapeRow(label, leftDisp, rightDisp, leftVal, rightVal, higherIsBetter = true) {
+let lCls = "", rCls = "";
+if (typeof leftVal === "number" && typeof rightVal === "number" && !Number.isNaN(leftVal) && !Number.isNaN(rightVal) && leftVal !== rightVal) {
+const leftWins = higherIsBetter ? leftVal > rightVal : leftVal < rightVal;
+lCls = leftWins ? "better" : "worse";
+rCls = leftWins ? "worse" : "better";
+}
+return `<tr>
+<td class="${lCls}">${escapeHtml(leftDisp)}</td>
+<td class="stat-label">${escapeHtml(label)}</td>
+<td class="${rCls}">${escapeHtml(rightDisp)}</td>
+</tr>`;
+}
+function renderTape(host, leftComp, rightComp, leftBundle, rightBundle) {
+const baseL = bundleFromCompetitor(leftComp) || {};
+const baseR = bundleFromCompetitor(rightComp) || {};
+const L = { ...baseL, ...(leftBundle || {}) };
+const R = { ...baseR, ...(rightBundle || {}) };
+if (!leftComp?.team && !rightComp?.team && !leftBundle && !rightBundle) {
+host.innerHTML = `<div class="tape-error">Matchup not set yet.</div>`;
+return;
+}
+const lSeed = rankOf(leftComp) ?? L.playoffSeed;
+const rSeed = rankOf(rightComp) ?? R.playoffSeed;
+const lName = leftComp?.team?.shortDisplayName || L.shortName || "TBD";
+const rName = rightComp?.team?.shortDisplayName || R.shortName || "TBD";
+const lLogo = logoUrl(leftComp?.team) || L.logo || "";
+const rLogo = logoUrl(rightComp?.team) || R.logo || "";
+const lRec = recordSummary(leftComp) || L.record || "—";
+const rRec = recordSummary(rightComp) || R.record || "—";
+const rows = [
+tapeRow("CFP / AP Rank", lSeed != null ? `#${lSeed}` : "—", rSeed != null ? `#${rSeed}` : "—", lSeed ?? NaN, rSeed ?? NaN, false),
+tapeRow("Record", lRec, rRec, L.winPct ?? NaN, R.winPct ?? NaN, true),
+tapeRow("Home Record", L.homeRecord || "—", R.homeRecord || "—", NaN, NaN),
+tapeRow("Road Record", L.roadRecord || "—", R.roadRecord || "—", NaN, NaN),
+tapeRow("Conf. Record", L.confRecord || "—", R.confRecord || "—", NaN, NaN),
+tapeRow("Standing", L.standing || "—", R.standing || "—", NaN, NaN),
+tapeRow("Points / Game", fmtNum(L.ppg), fmtNum(R.ppg), L.ppg ?? NaN, R.ppg ?? NaN, true),
+tapeRow("Points Allowed / G", fmtNum(L.papg), fmtNum(R.papg), L.papg ?? NaN, R.papg ?? NaN, false),
+tapeRow("Point Diff", fmtNum(L.pointDiff, 0), fmtNum(R.pointDiff, 0), L.pointDiff ?? NaN, R.pointDiff ?? NaN, true),
+tapeRow("Pass Yards / G", L.passYpg || "—", R.passYpg || "—", L.passYpgVal ?? NaN, R.passYpgVal ?? NaN, true),
+tapeRow("Rush Yards / G", L.rushYpg || "—", R.rushYpg || "—", L.rushYpgVal ?? NaN, R.rushYpgVal ?? NaN, true),
+tapeRow("3rd Down %", L.thirdDown || "—", R.thirdDown || "—", L.thirdDownVal ?? NaN, R.thirdDownVal ?? NaN, true),
+tapeRow("Sacks", L.sacks || "—", R.sacks || "—", L.sacksVal ?? NaN, R.sacksVal ?? NaN, true),
+tapeRow("INTs (def)", L.ints || "—", R.ints || "—", L.intsVal ?? NaN, R.intsVal ?? NaN, true)
+].join("");
+host.innerHTML = `
+<div class="tape-title">Tale of the Tape</div>
+<div class="tape-head">
+<div class="tape-team left">
+${lLogo ? `<img class="tape-logo" src="${lLogo}" alt="" />` : ""}
+<div class="tape-name">${escapeHtml(lName)}</div>
+<div class="tape-seed">${lSeed != null ? "#" + lSeed : ""}</div>
+</div>
+<div class="tape-vs">VS</div>
+<div class="tape-team right">
+${rLogo ? `<img class="tape-logo" src="${rLogo}" alt="" />` : ""}
+<div class="tape-name">${escapeHtml(rName)}</div>
+<div class="tape-seed">${rSeed != null ? "#" + rSeed : ""}</div>
+</div>
+</div>
+<table class="tape-table">
+<thead><tr><th></th><th></th><th></th></tr></thead>
+<tbody>${rows}</tbody>
+</table>`;
+}
+async function loadTapeInto(gameEl, g) {
+const host = gameEl.querySelector(".tape-host");
+if (!host) return;
+const comps = g.competitors || [];
+if (comps.length < 2) {
+host.innerHTML = `<div class="tape-error">Matchup not set yet.</div>`;
+return;
+}
+const left = comps[0];
+const right = comps[1];
+const lid = left?.team?.id || left?.id;
+const rid = right?.team?.id || right?.id;
+const leftTbd = !lid || String(left?.team?.abbreviation || left?.team?.displayName || "").toUpperCase() === "TBD";
+const rightTbd = !rid || String(right?.team?.abbreviation || right?.team?.displayName || "").toUpperCase() === "TBD";
+renderTape(host, left, right, null, null);
+if (leftTbd || rightTbd) {
+const note = document.createElement("div");
+note.className = "tape-loading";
+note.textContent = "Full season stats available once both teams are set.";
+host.appendChild(note);
+return;
+}
+const loading = document.createElement("div");
+loading.className = "tape-loading";
+loading.textContent = "Loading season stats…";
+host.appendChild(loading);
+const [lb, rb] = await Promise.all([fetchTeamBundle(lid), fetchTeamBundle(rid)]);
+if (!gameEl.classList.contains("expanded")) return;
+renderTape(host, left, right, lb, rb);
+}
+function expandPanelHtml(g) {
+const linkLabel = g.state === "post" ? "Box Score →" : "Gamecast →";
+return `
+<div class="expand-panel">
+<div class="tape-host"><div class="tape-loading">Expand to load stats…</div></div>
+<div class="expand-meta">
+${escapeHtml(g.statusText)}${g.network ? " · " + escapeHtml(g.network) : ""}${g.venue ? "<br>" + escapeHtml(g.venue) : ""}
+</div>
+<div class="expand-actions">
+<a href="${g.href}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${linkLabel}</a>
+</div>
+</div>`;
+}
+function gameCardHtml(g, isChamp) {
+const isExp = expandedIds.has(g.id);
+const classes = ["game", g.state === "in" ? "live" : "", g.state === "post" ? "final" : "", isExp ? "expanded" : "", isChamp ? "championship" : ""].filter(Boolean).join(" ");
+const comps = g.competitors || [];
+return `
+<div class="${classes}" data-id="${g.id}" role="button" tabindex="0" aria-expanded="${isExp ? "true" : "false"}">
+<div class="game-top">
+<div class="game-bowl">${escapeHtml(g.bowl || "")}</div>
+<div class="game-status"><span class="st-${g.state}">${escapeHtml(g.statusText)}</span> <span class="chev">▾</span></div>
+</div>
+${comps.map(c => teamRowHtml(c, g.state)).join("")}
+${expandPanelHtml(g)}
+</div>`;
+}
+function slotsHtml(games, count, isChamp) {
+const cells = [];
+for (let i = 0; i < count; i++) {
+const g = games[i];
+if (g) cells.push(`<div class="slot">${gameCardHtml(g, isChamp)}</div>`);
+else cells.push(`<div class="slot"><div class="game"><div class="game-top"><div class="game-bowl">TBD</div></div>${teamRowHtml(null,"pre")}${teamRowHtml(null,"pre")}</div></div>`);
+}
+return cells.join("");
+}
+let gamesById = new Map();
+function wireExpand() {
+content.querySelectorAll(".game").forEach(el => {
+const toggle = () => {
+const id = el.getAttribute("data-id");
+if (!id) return;
+const open = el.classList.toggle("expanded");
+el.setAttribute("aria-expanded", open ? "true" : "false");
+if (open) {
+expandedIds.add(id);
+const g = gamesById.get(id);
+if (g) loadTapeInto(el, g);
+} else {
+expandedIds.delete(id);
+}
+};
+el.addEventListener("click", (e) => {
+if (e.target.closest("a")) return;
+toggle();
+});
+el.addEventListener("keydown", (e) => {
+if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+});
+if (el.classList.contains("expanded")) {
+const g = gamesById.get(el.getAttribute("data-id"));
+if (g) loadTapeInto(el, g);
+}
+});
+}
+function render(games) {
+gamesById = new Map(games.map(g => [g.id, g]));
+const by = {
+first: games.filter(g => g.round === "first"),
+quarter: games.filter(g => g.round === "quarter"),
+semi: games.filter(g => g.round === "semi"),
+final: games.filter(g => g.round === "final")
+};
+if (!games.length) {
+content.innerHTML = `<div class="empty">No CFP games found yet.</div>`;
+return;
+}
+content.innerHTML = `
+<div class="bracket-scroll">
+<div class="bracket">
+<section class="round">
+<div class="round-title">First Round</div>
+<div class="round-body">${slotsHtml(by.first, 4, false)}</div>
+</section>
+<section class="round">
+<div class="round-title">Quarterfinals</div>
+<div class="round-body">${slotsHtml(by.quarter, 4, false)}</div>
+</section>
+<section class="round">
+<div class="round-title">Semifinals</div>
+<div class="round-body">${slotsHtml(by.semi, 2, false)}</div>
+</section>
+<section class="round">
+<div class="round-title">Championship</div>
+<div class="round-body">${slotsHtml(by.final, 1, true)}</div>
+</section>
+</div>
+</div>`;
+wireExpand();
+}
+async function load() {
+try {
+const res = await fetch(API);
+if (!res.ok) throw new Error(`HTTP ${res.status}`);
+const data = await res.json();
+const games = parseGames(data);
+render(games);
+updatedEl.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })} · ${games.length} games`;
+} catch (err) {
+content.innerHTML = `<div class="error">Failed to load bracket. ${escapeHtml(err.message)}</div>`;
+updatedEl.textContent = "Error";
+}
+}
+document.getElementById("refresh").addEventListener("click", load);
+load();
+setInterval(load, 30000);
+</script>
+</body>
+</html>
