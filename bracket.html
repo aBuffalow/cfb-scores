@@ -5,25 +5,1475 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CFP Bracket</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-</head>
-<body style="background:#0a0c10;color:#e8eaed;font-family:system-ui;padding:24px">
-  <p id="msg">Loading bracket…</p>
-  <script>
-  (async () => {
-    try {
-      const urls = ['bracket_p1.txt?v=5', 'bracket_p2.txt?v=5', 'bracket_p3.txt?v=5'];
-      const parts = await Promise.all(urls.map(u => fetch(u).then(r => {
-        if (!r.ok) throw new Error(u + ' ' + r.status);
-        return r.text();
-      })));
-      const html = parts.join('');
-      document.open();
-      document.write(html);
-      document.close();
-    } catch (e) {
-      document.getElementById('msg').textContent = 'Failed to load bracket: ' + e.message;
+  <link rel="preconnect" href="https://a.espncdn.com" />
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #1a1d24;
+      --card-hover: #22262f;
+      --border: #2a2f3a;
+      --border-strong: #3a4050;
+      --line: #3b4456;
+      --line-win: rgba(240, 193, 75, 0.62);
+      --text: #e8eaed;
+      --muted: #9aa0a6;
+      --accent: #8ab4f8;
+      --live: #f28b82;
+      --final: #81c995;
+      --rank: #fdd663;
+      --gold: #f0c14b;
+      --gold-soft: rgba(240, 193, 75, 0.12);
+      --gold-border: rgba(240, 193, 75, 0.38);
     }
-  })();
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 12px 16px 32px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    button:hover { background: var(--card-hover); }
+
+    .status-bar { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .nav a {
+      text-decoration: none;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .nav a:hover { color: var(--text); border-color: #3a4050; }
+    .nav a.active {
+      color: var(--text);
+      border-color: #4a6fa5;
+      background: #1a2332;
+    }
+
+    .legend {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    /* Bracket layout */
+    .bracket-scroll {
+      overflow-x: auto;
+      padding-bottom: 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .bracket-stage {
+      position: relative;
+      min-width: 1120px;
+      padding: 2px 0 8px;
+    }
+
+    .bracket-connectors {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .round-headers {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(248px, 1fr));
+      gap: 0 40px;
+      margin-bottom: 14px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .round-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-align: center;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+
+    .round-title.is-champ {
+      color: var(--gold);
+      background: var(--gold-soft);
+      border-color: var(--gold-border);
+    }
+
+    .round-title span {
+      display: block;
+      font-size: 0.62rem;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      text-transform: none;
+      color: var(--muted);
+      margin-top: 1px;
+      opacity: 0.85;
+    }
+
+    .bracket-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(248px, 1fr));
+      grid-template-rows: repeat(8, minmax(76px, auto));
+      gap: 10px 40px;
+      align-items: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .pos-first-0 { grid-column: 1; grid-row: 1 / span 2; }
+    .pos-first-1 { grid-column: 1; grid-row: 3 / span 2; }
+    .pos-first-2 { grid-column: 1; grid-row: 5 / span 2; }
+    .pos-first-3 { grid-column: 1; grid-row: 7 / span 2; }
+
+    .pos-quarter-0 { grid-column: 2; grid-row: 1 / span 2; }
+    .pos-quarter-1 { grid-column: 2; grid-row: 3 / span 2; }
+    .pos-quarter-2 { grid-column: 2; grid-row: 5 / span 2; }
+    .pos-quarter-3 { grid-column: 2; grid-row: 7 / span 2; }
+
+    .pos-semi-0 { grid-column: 3; grid-row: 2 / span 2; }
+    .pos-semi-1 { grid-column: 3; grid-row: 6 / span 2; }
+
+    .pos-final-0 { grid-column: 4; grid-row: 3 / span 4; }
+
+    .slot {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    /* Matchup cards */
+    .game {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px 9px;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s, box-shadow 0.14s;
+      position: relative;
+    }
+
+    .game:hover {
+      background: var(--card-hover);
+      border-color: var(--border-strong);
+    }
+
+    .game:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .game.live {
+      border-color: rgba(242, 139, 130, 0.6);
+    }
+
+    .game.final {
+      border-color: rgba(129, 201, 149, 0.35);
+    }
+
+    .game.expanded {
+      border-color: rgba(138, 180, 248, 0.55);
+      background: #1d212b;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+      z-index: 2;
+    }
+
+    .game.championship {
+      background: linear-gradient(155deg, rgba(240, 193, 75, 0.11) 0%, var(--card) 55%);
+      border-color: var(--gold-border);
+      padding: 12px 13px 11px;
+    }
+
+    .game.championship.expanded {
+      border-color: var(--gold);
+    }
+
+    .game.tbd-card {
+      border-style: dashed;
+      background: rgba(26, 29, 36, 0.55);
+      cursor: default;
+    }
+
+    .game.tbd-card:hover {
+      background: rgba(26, 29, 36, 0.55);
+      border-color: var(--border);
+    }
+
+    .game-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 7px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .game-bowl {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--gold);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .game-status {
+      font-size: 0.66rem;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .game.live .game-status { color: var(--live); }
+    .game.final .game-status { color: var(--final); }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--live);
+      animation: pulse 1.3s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    .chev {
+      font-size: 0.7rem;
+      color: var(--muted);
+      transition: transform 0.16s ease;
+      display: inline-block;
+      margin-left: 2px;
+    }
+
+    .game.expanded .chev {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+
+    .team {
+      display: grid;
+      grid-template-columns: 20px 28px 1fr auto;
+      align-items: center;
+      gap: 7px;
+      padding: 3px 4px;
+      border-radius: 6px;
+    }
+
+    .team + .team { margin-top: 2px; }
+    .team.winner { background: rgba(129, 201, 149, 0.09); }
+    .team.loser { opacity: 0.5; }
+
+    .seed {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--rank);
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .team.tbd .seed { color: #5f6673; }
+
+    .logo-wrap {
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      width: 26px;
+      height: 26px;
+      object-fit: contain;
+      background: #fff;
+      border-radius: 5px;
+      padding: 2px;
+    }
+
+    .logo-placeholder {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px dashed var(--border-strong);
+      display: grid;
+      place-items: center;
+      font-size: 0.62rem;
+      color: #6b7280;
+    }
+
+    .tinfo {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .tname {
+      font-size: 0.85rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+
+    .team.winner .tname { font-weight: 700; color: #fff; }
+    .team.tbd .tname { color: #6b7280; font-style: italic; font-weight: 500; }
+
+    .tname a { color: inherit; text-decoration: none; }
+    .tname a:hover { color: var(--accent); text-decoration: underline; }
+
+    .trec {
+      font-size: 0.64rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tscore {
+      font-size: 0.95rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      min-width: 1.4em;
+      text-align: right;
+    }
+
+    .team.winner .tscore { color: var(--final); }
+
+    .game-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 0.64rem;
+      color: var(--muted);
+    }
+
+    .game-foot-meta {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .game-foot-cta {
+      color: var(--accent);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    /* Inline expandable Tale of the Tape */
+    .expand-panel {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px solid var(--border);
+    }
+
+    .game.expanded .expand-panel {
+      display: flex;
+    }
+
+    .tape-title {
+      font-size: 0.66rem;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--gold);
+      text-align: center;
+    }
+
+    .tape-head {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 0 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .tape-team {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .tape-team.right {
+      flex-direction: row-reverse;
+      text-align: right;
+    }
+
+    .tape-logo {
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+      background: #fff;
+      border-radius: 5px;
+      padding: 1px;
+      flex-shrink: 0;
+    }
+
+    .tape-tname {
+      font-size: 0.72rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tape-vs {
+      font-size: 0.62rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .tape-group-label {
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 4px;
+      opacity: 0.8;
+    }
+
+    .tape-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .stat-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(42, 47, 58, 0.65);
+    }
+
+    .stat-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .stat-vals {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: baseline;
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-v {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .stat-v.left { text-align: left; }
+    .stat-v.right { text-align: right; }
+    .stat-v.better { color: var(--final); font-weight: 700; }
+    .stat-v.tie { color: var(--text); }
+
+    .stat-l {
+      font-size: 0.64rem;
+      color: var(--muted);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .stat-bars {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+
+    .bar-side {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .bar-side.left { justify-content: flex-end; }
+    .bar-side.right { justify-content: flex-start; }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #4e586b;
+    }
+
+    .bar-fill.better {
+      background: var(--final);
+    }
+
+    .tape-loading, .tape-error {
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      padding: 4px 0;
+    }
+
+    .tape-error { color: var(--live); }
+
+    .expand-meta {
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.35;
+      padding-top: 4px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .expand-actions {
+      display: flex;
+      justify-content: center;
+    }
+
+    .expand-actions a {
+      color: var(--accent);
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .expand-actions a:hover { text-decoration: underline; }
+
+    .empty, .error {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .error { background: #3c1f1f; border: 1px solid #5c2b2b; border-radius: 10px; color: var(--live); }
+
+    footer {
+      margin-top: 16px;
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    @media (max-width: 480px) {
+      body { padding: 10px 10px 24px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="pageTitle">CFP Bracket</h1>
+    <div class="toolbar">
+      <button id="refresh" type="button">↻ Refresh</button>
+      <span class="status-bar" id="updated">Loading…</span>
+    </div>
+  </header>
+
+  <nav class="nav" aria-label="Site">
+    <a href="index.html">Scores</a>
+    <a href="bracket.html" class="active">CFP Bracket</a>
+    <a href="watch.html">Watch Guide</a>
+    <a href="results.html">Results</a>
+  </nav>
+
+  <p class="legend">12-team playoff · click any matchup to expand Tale of the Tape · updates every 30s</p>
+  <div id="content"><div class="empty">Loading bracket…</div></div>
+  <footer>Playoff data &amp; season stats via ESPN</footer>
+
+  <script>
+    const content = document.getElementById("content");
+    const updatedEl = document.getElementById("updated");
+    const pageTitleEl = document.getElementById("pageTitle");
+    const API = "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?limit=150&groups=80&seasontype=3";
+
+    const expandedIds = new Set();
+    const teamCache = new Map();
+    const teamInflight = new Map();
+    let gamesById = new Map();
+    let lastOrdered = null;
+
+    // Standard 12-team bracket pairing:
+    // Top half:    (#1 vs #8/#9) and (#4 vs #5/#12) -> Semifinal 1
+    // Bottom half: (#2 vs #7/#10) and (#3 vs #6/#11) -> Semifinal 2
+    const QF_SLOT_BY_SEED = { 1: 0, 4: 1, 2: 2, 3: 3 };
+    const FR_SLOT_BY_SEED = { 8: 0, 9: 0, 5: 1, 12: 1, 7: 2, 10: 2, 6: 3, 11: 3 };
+    const QF_SLOT_BY_BOWL_2026 = [["peach", 0], ["rose", 1], ["fiesta", 2], ["cotton", 3]];
+    const SEMI_SLOT_BY_BOWL_2026 = [["orange", 0], ["sugar", 1]];
+
+    function escapeHtml(str) {
+      const d = document.createElement("div");
+      d.textContent = String(str ?? "");
+      return d.innerHTML;
+    }
+
+    function logoUrl(team) {
+      if (!team) return "";
+      if (team.logo) return team.logo;
+      if (team.logos?.length) return team.logos[0].href;
+      if (team.id && Number(team.id) > 0) {
+        return `https://a.espncdn.com/i/teamlogos/ncaa/500/${team.id}.png`;
+      }
+      return "";
+    }
+
+    function headline(comp) {
+      const notes = comp?.notes || [];
+      const n = notes.find(x => x.type === "event" && x.headline) || notes.find(x => x.headline);
+      return n?.headline || "";
+    }
+
+    function shortBowl(h) {
+      if (!h) return "";
+      return h
+        .replace(/^College Football Playoff\s+/i, "")
+        .replace(/\s+Presented by\s+.+$/i, "")
+        .replace(/^Quarterfinal at the\s+/i, "")
+        .replace(/^Semifinal at the\s+/i, "")
+        .replace(/\s+Classic$/i, "")
+        .replace(/\s+Game$/i, "")
+        .trim();
+    }
+
+    function rankOf(c) {
+      const r = c?.curatedRank?.current;
+      return (r && r < 99) ? r : null;
+    }
+
+    function scoreOf(c) {
+      if (c?.score == null || c.score === "") return null;
+      if (typeof c.score === "object") return c.score.displayValue ?? c.score.value ?? null;
+      return c.score;
+    }
+
+    function recordByType(c, types) {
+      const recs = c?.records || [];
+      const want = types.map(t => t.toLowerCase());
+      const hit = recs.find(r =>
+        want.includes((r.type || "").toLowerCase()) ||
+        want.includes((r.name || "").toLowerCase())
+      );
+      return hit?.summary || "";
+    }
+
+    function classifyRound(h) {
+      const s = (h || "").toLowerCase();
+      if (s.includes("national championship") || s.includes("championship presented")) return "final";
+      if (s.includes("semifinal")) return "semi";
+      if (s.includes("quarterfinal")) return "quarter";
+      if (s.includes("first round")) return "first";
+      return null;
+    }
+
+    function gameLink(event, state) {
+      const links = event.links || [];
+      if (state === "post") {
+        const box = links.find(l => (l.rel || []).includes("boxscore") || l.text === "Box Score");
+        if (box) return box.href;
+        return `https://www.espn.com/college-football/boxscore/_/gameId/${event.id}`;
+      }
+      const g = links.find(l => (l.rel || []).includes("live") || l.text === "Gamecast");
+      if (g) return g.href;
+      return `https://www.espn.com/college-football/game?gameId=${event.id}`;
+    }
+
+    function networkText(comp) {
+      return ((comp.broadcasts || []).flatMap(b => b.names || []).filter(Boolean)).join(", ") || "";
+    }
+
+    function isTbdTeam(team) {
+      if (!team?.id) return true;
+      const numId = Number(team.id);
+      if (!Number.isNaN(numId) && numId < 0) return true;
+      return (team.abbreviation || "").toUpperCase() === "TBD" || (team.displayName || "").toUpperCase() === "TBD";
+    }
+
+    function parseWinPct(recStr) {
+      const m = String(recStr || "").trim().match(/^(\d+)-(\d+)(?:-(\d+))?$/);
+      if (!m) return NaN;
+      const w = Number(m[1]), l = Number(m[2]), t = Number(m[3] || 0);
+      const total = w + l + t;
+      return total > 0 ? (w + t * 0.5) / total : NaN;
+    }
+
+    function formatShortDate(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return "";
+      return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    }
+
+    function fmtNum(v, digits = 1, signed = false) {
+      if (v == null || Number.isNaN(v)) return "—";
+      const n = typeof v === "string" ? parseFloat(v.replace(/,/g, "")) : v;
+      if (Number.isNaN(n)) return typeof v === "string" && v ? v : "—";
+      const body = Number.isInteger(n) && digits === 0 ? String(n) : n.toFixed(digits);
+      if (signed && n > 0) return `+${body}`;
+      return body;
+    }
+
+    function parseGames(data) {
+      const events = data.events || [];
+      const games = [];
+      for (const event of events) {
+        const comp = event.competitions?.[0];
+        if (!comp) continue;
+        const status = comp.status || event.status || {};
+        const state = status.type?.state || "pre";
+        const statusText = status.type?.shortDetail || status.type?.detail || "";
+        const h = headline(comp);
+        const round = classifyRound(h) || classifyRound(event.name || "");
+        if (!round) continue;
+        const competitors = (comp.competitors || []).slice().sort((a, b) => {
+          const ra = rankOf(a) ?? 999;
+          const rb = rankOf(b) ?? 999;
+          if (ra !== rb) return ra - rb;
+          const ha = a.homeAway === "home" ? 1 : 0;
+          const hb = b.homeAway === "home" ? 1 : 0;
+          return ha - hb;
+        });
+        games.push({
+          id: String(event.id),
+          name: event.name || event.shortName || "",
+          headline: h,
+          bowl: shortBowl(h),
+          round,
+          state,
+          date: event.date,
+          statusText,
+          network: networkText(comp),
+          venue: comp.venue?.fullName || "",
+          href: gameLink(event, state),
+          competitors
+        });
+      }
+      return games;
+    }
+
+    function pickStat(categories, names) {
+      const want = names.map(n => n.toLowerCase());
+      for (const cat of categories || []) {
+        for (const s of cat.stats || []) {
+          const key = (s.name || "").toLowerCase();
+          if (want.includes(key)) {
+            const rawVal = typeof s.value === "number"
+              ? s.value
+              : parseFloat(String(s.displayValue || "").replace(/,/g, ""));
+            return {
+              display: s.displayValue ?? s.perGameDisplayValue ?? (s.value != null ? String(s.value) : "—"),
+              value: Number.isNaN(rawVal) ? NaN : rawVal
+            };
+          }
+        }
+      }
+      return { display: "—", value: NaN };
+    }
+
+    function pickStatByCategory(categories, catNames, statNames) {
+      const wantCats = catNames.map(n => n.toLowerCase());
+      const filtered = (categories || []).filter(c => wantCats.includes((c.name || "").toLowerCase()));
+      return filtered.length ? pickStat(filtered, statNames) : { display: "—", value: NaN };
+    }
+
+    function recordItemStats(teamPayload) {
+      const items = teamPayload?.team?.record?.items || [];
+      const total = items.find(i => i.type === "total") || items[0];
+      const map = {};
+      for (const s of total?.stats || []) map[s.name] = s.value;
+      return map;
+    }
+
+    function bundleFromCompetitor(c) {
+      if (!c?.team || isTbdTeam(c.team)) return null;
+      const team = c.team;
+      const id = String(team.id || c.id || "");
+      if (!id) return null;
+      return {
+        id,
+        displayName: team.displayName || team.shortDisplayName || "Team",
+        shortName: team.shortDisplayName || team.abbreviation || "Team",
+        standing: "",
+        logo: logoUrl(team),
+        record: recordByType(c, ["total", "overall"]),
+        homeRecord: recordByType(c, ["home", "homerecord"]),
+        roadRecord: recordByType(c, ["road", "awayrecord", "away"]),
+        confRecord: recordByType(c, ["vsconf", "vs. conf."]),
+        playoffSeed: rankOf(c),
+        ppg: NaN,
+        papg: NaN,
+        pointDiff: NaN,
+        totalYpg: NaN,
+        oppYpg: NaN,
+        passYpg: NaN,
+        rushYpg: NaN,
+        thirdDown: NaN,
+        sacks: NaN,
+        sacksAllowed: NaN,
+        ints: NaN,
+        turnoverDiff: NaN,
+        statsLoaded: false
+      };
+    }
+
+    async function fetchTeamBundle(teamId) {
+      const id = String(teamId || "");
+      if (!id || id === "undefined" || id === "null" || Number(id) < 0) return null;
+      if (teamCache.has(id)) return teamCache.get(id);
+      if (teamInflight.has(id)) return teamInflight.get(id);
+
+      const p = (async () => {
+        try {
+          const teamUrl = `https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/${encodeURIComponent(id)}`;
+          const statsUrl = `https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/${encodeURIComponent(id)}/statistics`;
+          const [teamRes, statsRes] = await Promise.all([
+            fetch(teamUrl).catch(() => null),
+            fetch(statsUrl).catch(() => null)
+          ]);
+
+          let teamJson = null;
+          if (teamRes && teamRes.ok) {
+            try { teamJson = await teamRes.json(); } catch (_) { teamJson = null; }
+          }
+          let statsJson = null;
+          if (statsRes && statsRes.ok) {
+            try { statsJson = await statsRes.json(); } catch (_) { statsJson = null; }
+          }
+
+          if (!teamJson && !statsJson) throw new Error("Team and stats fetch failed");
+
+          const categories = statsJson?.results?.stats?.categories || [];
+          const oppCategories = Array.isArray(statsJson?.results?.opponent) ? statsJson.results.opponent : [];
+          const rec = recordItemStats(teamJson);
+
+          const pf = pickStatByCategory(categories, ["scoring"], ["totalPoints"]);
+          const ppgStat = pickStatByCategory(categories, ["scoring"], ["totalPointsPerGame"]);
+          const pa = pickStatByCategory(oppCategories, ["scoring"], ["totalPoints"]);
+          const papgStat = pickStatByCategory(oppCategories, ["scoring"], ["totalPointsPerGame"]);
+
+          const totalYpgStat = pickStatByCategory(categories, ["passing"], ["yardsPerGame"]);
+          const oppYpgStat = pickStatByCategory(oppCategories, ["passing"], ["yardsPerGame"]);
+          const passYpgStat = pickStatByCategory(categories, ["passing"], ["netPassingYardsPerGame", "passingYardsPerGame"]);
+          const rushYpgStat = pickStatByCategory(categories, ["rushing"], ["rushingYardsPerGame"]);
+          const thirdStat = pickStatByCategory(categories, ["miscellaneous"], ["thirdDownConvPct"]);
+          const toDiffStat = pickStatByCategory(categories, ["miscellaneous"], ["turnOverDifferential"]);
+          const sacksDefStat = pickStatByCategory(categories, ["defensive"], ["sacks"]);
+          const sacksAllowedStat = pickStatByCategory(categories, ["passing"], ["sacks"]);
+          const defIntStat = pickStatByCategory(categories, ["defensiveInterceptions"], ["interceptions", "totalInterceptions"]);
+
+          const ppg = !Number.isNaN(ppgStat.value) ? ppgStat.value : (typeof rec.avgPointsFor === "number" ? rec.avgPointsFor : NaN);
+          const papg = !Number.isNaN(papgStat.value) ? papgStat.value : (typeof rec.avgPointsAgainst === "number" ? rec.avgPointsAgainst : NaN);
+          const pointDiff = (!Number.isNaN(pf.value) && !Number.isNaN(pa.value))
+            ? (pf.value - pa.value)
+            : (typeof rec.pointDifferential === "number" ? rec.pointDifferential : NaN);
+
+          const statsLoaded = Boolean(statsJson && categories.length > 0);
+          const bundle = {
+            id,
+            displayName: teamJson?.team?.displayName || "",
+            shortName: teamJson?.team?.shortDisplayName || teamJson?.team?.abbreviation || "",
+            standing: teamJson?.team?.standingSummary || "",
+            logo: logoUrl(teamJson?.team),
+            teamRecordFallback: teamJson?.team?.record?.items?.[0]?.summary || "",
+            ppg,
+            papg,
+            pointDiff,
+            totalYpg: !Number.isNaN(totalYpgStat.value)
+              ? totalYpgStat.value
+              : (!Number.isNaN(passYpgStat.value) && !Number.isNaN(rushYpgStat.value) ? passYpgStat.value + rushYpgStat.value : NaN),
+            oppYpg: oppYpgStat.value,
+            passYpg: passYpgStat.value,
+            rushYpg: rushYpgStat.value,
+            thirdDown: thirdStat.value,
+            sacks: sacksDefStat.value,
+            sacksAllowed: sacksAllowedStat.value,
+            ints: defIntStat.value,
+            turnoverDiff: toDiffStat.value,
+            statsLoaded
+          };
+
+          if (statsLoaded) teamCache.set(id, bundle);
+          return bundle;
+        } catch (err) {
+          console.warn("team fetch failed", id, err);
+          return null;
+        } finally {
+          teamInflight.delete(id);
+        }
+      })();
+
+      teamInflight.set(id, p);
+      return p;
+    }
+
+    function mergeTeam(comp, fetched) {
+      const base = bundleFromCompetitor(comp) || {};
+      if (!fetched) return base;
+      return {
+        ...base,
+        ...fetched,
+        displayName: base.displayName || fetched.displayName,
+        shortName: base.shortName || fetched.shortName,
+        logo: base.logo || fetched.logo,
+        // Keep scoreboard record so postseason wins/losses are accurate
+        record: base.record || fetched.teamRecordFallback || "",
+        homeRecord: base.homeRecord || "",
+        roadRecord: base.roadRecord || "",
+        confRecord: base.confRecord || "",
+        playoffSeed: base.playoffSeed ?? fetched.playoffSeed ?? null
+      };
+    }
+
+    function statRowHtml(label, leftDisp, rightDisp, leftVal, rightVal, higherIsBetter = true, absBars = false) {
+      const validL = typeof leftVal === "number" && !Number.isNaN(leftVal);
+      const validR = typeof rightVal === "number" && !Number.isNaN(rightVal);
+      let lCls = "", rCls = "", lPct = 0, rPct = 0;
+
+      if (validL && validR) {
+        if (leftVal === rightVal) {
+          lCls = "tie";
+          rCls = "tie";
+        } else {
+          const leftWins = higherIsBetter ? leftVal > rightVal : leftVal < rightVal;
+          lCls = leftWins ? "better" : "";
+          rCls = leftWins ? "" : "better";
+        }
+
+        if (absBars) {
+          const maxAbs = Math.max(Math.abs(leftVal), Math.abs(rightVal), 1);
+          lPct = leftVal > 0 ? Math.min(100, (leftVal / maxAbs) * 100) : (leftVal < 0 ? Math.min(35, (Math.abs(leftVal) / maxAbs) * 35) : 0);
+          rPct = rightVal > 0 ? Math.min(100, (rightVal / maxAbs) * 100) : (rightVal < 0 ? Math.min(35, (Math.abs(rightVal) / maxAbs) * 35) : 0);
+        } else {
+          const maxV = Math.max(Math.abs(leftVal), Math.abs(rightVal), 0.001);
+          lPct = Math.max(0, Math.min(100, (Math.max(0, leftVal) / maxV) * 100));
+          rPct = Math.max(0, Math.min(100, (Math.max(0, rightVal) / maxV) * 100));
+        }
+      }
+
+      return `
+        <div class="stat-row">
+          <div class="stat-vals">
+            <div class="stat-v left ${lCls}">${escapeHtml(leftDisp)}</div>
+            <div class="stat-l">${escapeHtml(label)}</div>
+            <div class="stat-v right ${rCls}">${escapeHtml(rightDisp)}</div>
+          </div>
+          ${(validL && validR) ? `
+          <div class="stat-bars">
+            <div class="bar-side left"><div class="bar-fill ${lCls === "better" ? "better" : ""}" style="width:${lPct.toFixed(1)}%"></div></div>
+            <div class="bar-side right"><div class="bar-fill ${rCls === "better" ? "better" : ""}" style="width:${rPct.toFixed(1)}%"></div></div>
+          </div>` : ""}
+        </div>`;
+    }
+
+    function renderTapeInto(host, leftComp, rightComp, lb, rb, stateNote = "done") {
+      const L = mergeTeam(leftComp, lb);
+      const R = mergeTeam(rightComp, rb);
+      const lName = L.shortName || "TBD";
+      const rName = R.shortName || "TBD";
+
+      const resumeRows = [
+        statRowHtml("Record", L.record || "—", R.record || "—", parseWinPct(L.record), parseWinPct(R.record), true),
+        statRowHtml("Home", L.homeRecord || "—", R.homeRecord || "—", NaN, NaN),
+        statRowHtml("Road", L.roadRecord || "—", R.roadRecord || "—", NaN, NaN),
+        statRowHtml("Conf.", L.confRecord || "—", R.confRecord || "—", NaN, NaN)
+      ].join("");
+
+      const statsRows = [
+        statRowHtml("Pts / G", fmtNum(L.ppg, 1), fmtNum(R.ppg, 1), L.ppg, R.ppg, true),
+        statRowHtml("PA / G", fmtNum(L.papg, 1), fmtNum(R.papg, 1), L.papg, R.papg, false),
+        statRowHtml("Pt Diff", fmtNum(L.pointDiff, 0, true), fmtNum(R.pointDiff, 0, true), L.pointDiff, R.pointDiff, true, true),
+        statRowHtml("Tot Yds/G", fmtNum(L.totalYpg, 1), fmtNum(R.totalYpg, 1), L.totalYpg, R.totalYpg, true),
+        statRowHtml("Yds All/G", fmtNum(L.oppYpg, 1), fmtNum(R.oppYpg, 1), L.oppYpg, R.oppYpg, false),
+        statRowHtml("Pass Y/G", fmtNum(L.passYpg, 1), fmtNum(R.passYpg, 1), L.passYpg, R.passYpg, true),
+        statRowHtml("Rush Y/G", fmtNum(L.rushYpg, 1), fmtNum(R.rushYpg, 1), L.rushYpg, R.rushYpg, true),
+        statRowHtml("3rd Down", !Number.isNaN(L.thirdDown) ? `${fmtNum(L.thirdDown, 1)}%` : "—", !Number.isNaN(R.thirdDown) ? `${fmtNum(R.thirdDown, 1)}%` : "—", L.thirdDown, R.thirdDown, true),
+        statRowHtml("TO Margin", fmtNum(L.turnoverDiff, 0, true), fmtNum(R.turnoverDiff, 0, true), L.turnoverDiff, R.turnoverDiff, true, true),
+        statRowHtml("Sacks", fmtNum(L.sacks, 0), fmtNum(R.sacks, 0), L.sacks, R.sacks, true),
+        statRowHtml("Sacks All", fmtNum(L.sacksAllowed, 0), fmtNum(R.sacksAllowed, 0), L.sacksAllowed, R.sacksAllowed, false),
+        statRowHtml("INTs (Def)", fmtNum(L.ints, 0), fmtNum(R.ints, 0), L.ints, R.ints, true)
+      ].join("");
+
+      let note = "";
+      if (stateNote === "loading") note = `<div class="tape-loading">Loading season stats…</div>`;
+      else if (stateNote === "tbd") note = `<div class="tape-loading">Full stats appear once both teams are set.</div>`;
+      else if (stateNote === "error") note = `<div class="tape-error">Stats unavailable right now — try Refresh.</div>`;
+
+      host.innerHTML = `
+        <div class="tape-title">Tale of the Tape</div>
+        <div class="tape-head">
+          <div class="tape-team left">
+            ${L.logo ? `<img class="tape-logo" src="${L.logo}" alt="" />` : ""}
+            <span class="tape-tname">${escapeHtml(lName)}</span>
+          </div>
+          <span class="tape-vs">VS</span>
+          <div class="tape-team right">
+            ${R.logo ? `<img class="tape-logo" src="${R.logo}" alt="" />` : ""}
+            <span class="tape-tname">${escapeHtml(rName)}</span>
+          </div>
+        </div>
+        <div class="tape-group-label">Season Stats</div>
+        <div class="tape-rows">${statsRows}</div>
+        <div class="tape-group-label">Resume</div>
+        <div class="tape-rows">${resumeRows}</div>
+        ${note}
+      `;
+    }
+
+    async function loadTapeInto(gameEl, g) {
+      const host = gameEl.querySelector(".tape-host");
+      if (!host) return;
+      const comps = g.competitors || [];
+      if (comps.length < 2) {
+        host.innerHTML = `<div class="tape-error">Matchup not set yet.</div>`;
+        requestAnimationFrame(drawConnectors);
+        return;
+      }
+
+      const left = comps[0];
+      const right = comps[1];
+      const leftTbd = isTbdTeam(left?.team);
+      const rightTbd = isTbdTeam(right?.team);
+
+      if (leftTbd || rightTbd) {
+        renderTapeInto(host, left, right, null, null, "tbd");
+        requestAnimationFrame(drawConnectors);
+        return;
+      }
+
+      const lid = String(left.team.id || left.id);
+      const rid = String(right.team.id || right.id);
+      const cachedL = teamCache.get(lid) || null;
+      const cachedR = teamCache.get(rid) || null;
+      const alreadyCached = Boolean(cachedL?.statsLoaded && cachedR?.statsLoaded);
+
+      renderTapeInto(host, left, right, cachedL, cachedR, alreadyCached ? "done" : "loading");
+      requestAnimationFrame(drawConnectors);
+
+      if (!alreadyCached) {
+        const [lb, rb] = await Promise.all([fetchTeamBundle(lid), fetchTeamBundle(rid)]);
+        if (!gameEl.classList.contains("expanded")) return;
+        const failed = (!lb?.statsLoaded || !rb?.statsLoaded);
+        renderTapeInto(host, left, right, lb, rb, failed ? "error" : "done");
+        requestAnimationFrame(drawConnectors);
+      }
+    }
+
+    function teamRowHtml(c, state) {
+      if (!c?.team || isTbdTeam(c.team)) {
+        return `
+          <div class="team tbd">
+            <div class="seed">·</div>
+            <div class="logo-wrap"><div class="logo-placeholder">?</div></div>
+            <div class="tinfo"><div class="tname">TBD</div></div>
+            <div class="tscore"></div>
+          </div>`;
+      }
+      const seed = rankOf(c);
+      const logo = logoUrl(c.team);
+      const name = c.team.shortDisplayName || c.team.abbreviation || c.team.displayName || "Team";
+      const rec = recordByType(c, ["total", "overall"]);
+      const tid = c.team.id || c.id;
+      const score = scoreOf(c);
+      const showScore = state === "in" || state === "post";
+      const win = c.winner === true;
+      const loss = c.winner === false;
+      const nameHtml = tid
+        ? `<div class="tname"><a href="team.html?id=${tid}" onclick="event.stopPropagation()">${escapeHtml(name)}</a></div>`
+        : `<div class="tname">${escapeHtml(name)}</div>`;
+
+      return `
+        <div class="team ${win ? "winner" : ""} ${loss ? "loser" : ""}">
+          <div class="seed">${seed != null ? seed : "·"}</div>
+          <div class="logo-wrap">${logo ? `<img class="logo" src="${logo}" alt="" loading="lazy" />` : `<div class="logo-placeholder"></div>`}</div>
+          <div class="tinfo">
+            ${nameHtml}
+            ${rec ? `<div class="trec">${escapeHtml(rec)}</div>` : ""}
+          </div>
+          <div class="tscore">${showScore ? escapeHtml(String(score ?? "")) : ""}</div>
+        </div>`;
+    }
+
+    function expandPanelHtml(g) {
+      const linkLabel = g.state === "post" ? "Box Score →" : "Gamecast →";
+      const meta = [g.statusText, g.network].filter(Boolean).join(" · ");
+      return `
+        <div class="expand-panel">
+          <div class="tape-host"><div class="tape-loading">Loading stats…</div></div>
+          <div class="expand-meta">
+            ${escapeHtml(meta)}${g.venue ? `<br>${escapeHtml(g.venue)}` : ""}
+          </div>
+          <div class="expand-actions">
+            <a href="${g.href}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${linkLabel}</a>
+          </div>
+        </div>`;
+    }
+
+    function gameCardHtml(g, isChamp) {
+      if (!g) {
+        return `
+          <div class="game tbd-card ${isChamp ? "championship" : ""}">
+            <div class="game-top"><div class="game-bowl">${isChamp ? "National Championship" : "TBD"}</div></div>
+            ${teamRowHtml(null, "pre")}
+            ${teamRowHtml(null, "pre")}
+          </div>`;
+      }
+      const isExp = expandedIds.has(g.id);
+      const classes = [
+        "game",
+        g.state === "in" ? "live" : "",
+        g.state === "post" ? "final" : "",
+        isExp ? "expanded" : "",
+        isChamp ? "championship" : ""
+      ].filter(Boolean).join(" ");
+
+      const statusBadge = g.state === "in"
+        ? `<span class="live-dot"></span>${escapeHtml(g.statusText || "LIVE")}`
+        : escapeHtml(g.statusText || formatShortDate(g.date));
+
+      const footMeta = [formatShortDate(g.date), g.network].filter(Boolean).join(" · ");
+
+      return `
+        <div class="${classes}" data-id="${g.id}" role="button" tabindex="0" aria-expanded="${isExp ? "true" : "false"}">
+          <div class="game-top">
+            <div class="game-bowl">${escapeHtml(g.bowl || (isChamp ? "National Championship" : "CFP"))}</div>
+            <div class="game-status">${statusBadge}<span class="chev">▾</span></div>
+          </div>
+          ${(g.competitors || []).map(c => teamRowHtml(c, g.state)).join("")}
+          <div class="game-foot">
+            <span class="game-foot-meta">${escapeHtml(footMeta || g.venue || "Details TBA")}</span>
+            <span class="game-foot-cta">${isExp ? "Hide" : "Stats"}</span>
+          </div>
+          ${expandPanelHtml(g)}
+        </div>`;
+    }
+
+    function sortRound(games) {
+      return [...games].sort((a, b) => new Date(a.date) - new Date(b.date));
+    }
+
+    function realTeamIds(g) {
+      return (g.competitors || [])
+        .map(c => c.team || {})
+        .filter(t => !isTbdTeam(t))
+        .map(t => String(t.id));
+    }
+
+    function bowlSlot(g, map) {
+      const s = (g.headline || g.bowl || "").toLowerCase();
+      for (const [key, slot] of map) {
+        if (s.includes(key)) return slot;
+      }
+      return null;
+    }
+
+    function placeIntoSlots(games, count, slotFn) {
+      const slots = new Array(count).fill(null);
+      const leftover = [];
+      for (const g of sortRound(games)) {
+        const idx = slotFn(g);
+        if (idx != null && idx >= 0 && idx < count && !slots[idx]) slots[idx] = g;
+        else leftover.push(g);
+      }
+      for (let i = 0; i < count && leftover.length; i++) {
+        if (!slots[i]) slots[i] = leftover.shift();
+      }
+      return slots;
+    }
+
+    function orderBracket(by, seasonYear) {
+      const quarter = placeIntoSlots(by.quarter, 4, (g) => {
+        const ranks = g.competitors.map(rankOf).filter(r => r != null).sort((a, b) => a - b);
+        for (const r of ranks) {
+          if (r in QF_SLOT_BY_SEED) return QF_SLOT_BY_SEED[r];
+        }
+        return seasonYear === 2026 ? bowlSlot(g, QF_SLOT_BY_BOWL_2026) : null;
+      });
+
+      const qfTeamSlot = new Map();
+      quarter.forEach((qg, idx) => {
+        if (!qg) return;
+        for (const id of realTeamIds(qg)) qfTeamSlot.set(id, idx);
+      });
+
+      const first = placeIntoSlots(by.first, 4, (g) => {
+        const winner = g.competitors.find(c => c.winner === true);
+        if (winner?.team && !isTbdTeam(winner.team)) {
+          const hit = qfTeamSlot.get(String(winner.team.id));
+          if (hit != null) return hit;
+        }
+        for (const id of realTeamIds(g)) {
+          const hit = qfTeamSlot.get(id);
+          if (hit != null) return hit;
+        }
+        const ranks = g.competitors.map(rankOf).filter(r => r != null).sort((a, b) => a - b);
+        for (const r of ranks) {
+          if (r in FR_SLOT_BY_SEED) return FR_SLOT_BY_SEED[r];
+        }
+        return null;
+      });
+
+      const semi = placeIntoSlots(by.semi, 2, (g) => {
+        for (const id of realTeamIds(g)) {
+          const qfIdx = qfTeamSlot.get(id);
+          if (qfIdx != null) return qfIdx < 2 ? 0 : 1;
+        }
+        return seasonYear === 2026 ? bowlSlot(g, SEMI_SLOT_BY_BOWL_2026) : null;
+      });
+
+      const final = placeIntoSlots(by.final, 1, () => 0);
+      return { first, quarter, semi, final };
+    }
+
+    function drawConnectors() {
+      const stage = document.getElementById("bracketStage");
+      const svg = document.getElementById("bracketConnectors");
+      if (!stage || !svg) return;
+
+      const stageRect = stage.getBoundingClientRect();
+      svg.setAttribute("viewBox", `0 0 ${stageRect.width} ${stageRect.height}`);
+      svg.setAttribute("width", stageRect.width);
+      svg.setAttribute("height", stageRect.height);
+
+      const getBox = (sel) => {
+        const el = stage.querySelector(sel);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        // Anchor connector line near the top header/score section of each card
+        // so expanding Tale of the Tape keeps the bracket visually calm
+        return {
+          left: r.left - stageRect.left,
+          right: r.right - stageRect.left,
+          cy: (r.top - stageRect.top) + Math.min((r.bottom - r.top) / 2, 58)
+        };
+      };
+
+      const isFinal = (roundKey, idx) => lastOrdered?.[roundKey]?.[idx]?.state === "post";
+
+      const paths = [];
+      const addPath = (d, highlight) => {
+        paths.push(`<path d="${d}" fill="none" stroke="${highlight ? "rgba(240,193,75,0.62)" : "#3b4456"}" stroke-width="${highlight ? "2" : "1.6"}" stroke-linejoin="round" stroke-linecap="round" />`);
+      };
+
+      for (let i = 0; i < 4; i++) {
+        const a = getBox(`.pos-first-${i} .game`);
+        const b = getBox(`.pos-quarter-${i} .game`);
+        if (a && b) addPath(`M ${a.right} ${a.cy} H ${b.left}`, isFinal("first", i));
+      }
+
+      const qfPairs = [[0, 1, 0], [2, 3, 1]];
+      for (const [q1, q2, s] of qfPairs) {
+        const a = getBox(`.pos-quarter-${q1} .game`);
+        const b = getBox(`.pos-quarter-${q2} .game`);
+        const c = getBox(`.pos-semi-${s} .game`);
+        if (a && b && c) {
+          const midX = (Math.max(a.right, b.right) + c.left) / 2;
+          addPath(`M ${a.right} ${a.cy} H ${midX} V ${c.cy} H ${c.left}`, isFinal("quarter", q1));
+          addPath(`M ${b.right} ${b.cy} H ${midX} V ${c.cy} H ${c.left}`, isFinal("quarter", q2));
+        }
+      }
+
+      const s0 = getBox(`.pos-semi-0 .game`);
+      const s1 = getBox(`.pos-semi-1 .game`);
+      const f0 = getBox(`.pos-final-0 .game`);
+      if (s0 && s1 && f0) {
+        const midX = (Math.max(s0.right, s1.right) + f0.left) / 2;
+        addPath(`M ${s0.right} ${s0.cy} H ${midX} V ${f0.cy} H ${f0.left}`, isFinal("semi", 0));
+        addPath(`M ${s1.right} ${s1.cy} H ${midX} V ${f0.cy} H ${f0.left}`, isFinal("semi", 1));
+      }
+
+      svg.innerHTML = paths.join("");
+    }
+
+    function dateRangeLabel(games) {
+      const dates = games.map(g => g.date).filter(Boolean).sort();
+      if (!dates.length) return "";
+      const first = formatShortDate(dates[0]);
+      const last = formatShortDate(dates[dates.length - 1]);
+      return first === last ? first : `${first}–${last}`;
+    }
+
+    function wireExpand() {
+      content.querySelectorAll(".game[data-id]").forEach(el => {
+        const toggle = () => {
+          const id = el.getAttribute("data-id");
+          if (!id) return;
+          const open = el.classList.toggle("expanded");
+          el.setAttribute("aria-expanded", open ? "true" : "false");
+          const cta = el.querySelector(".game-foot-cta");
+          if (cta) cta.textContent = open ? "Hide" : "Stats";
+          if (open) {
+            expandedIds.add(id);
+            const g = gamesById.get(id);
+            if (g) loadTapeInto(el, g);
+          } else {
+            expandedIds.delete(id);
+          }
+          requestAnimationFrame(drawConnectors);
+        };
+
+        el.addEventListener("click", (e) => {
+          if (e.target.closest("a")) return;
+          toggle();
+        });
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggle();
+          }
+        });
+
+        if (el.classList.contains("expanded")) {
+          const g = gamesById.get(el.getAttribute("data-id"));
+          if (g) loadTapeInto(el, g);
+        }
+      });
+    }
+
+    function render(games, seasonYear) {
+      gamesById = new Map(games.map(g => [g.id, g]));
+      if (seasonYear) pageTitleEl.textContent = `${seasonYear} CFP Bracket`;
+
+      const by = {
+        first: games.filter(g => g.round === "first"),
+        quarter: games.filter(g => g.round === "quarter"),
+        semi: games.filter(g => g.round === "semi"),
+        final: games.filter(g => g.round === "final")
+      };
+
+      if (!games.length) {
+        content.innerHTML = `<div class="empty">No CFP games found yet.</div>`;
+        return;
+      }
+
+      const ordered = orderBracket(by, seasonYear);
+      lastOrdered = ordered;
+      const slotDiv = (cls, g, isChamp = false) => `<div class="slot ${cls}">${gameCardHtml(g, isChamp)}</div>`;
+
+      content.innerHTML = `
+        <div class="bracket-scroll">
+          <div class="bracket-stage" id="bracketStage">
+            <svg class="bracket-connectors" id="bracketConnectors" aria-hidden="true"></svg>
+            <div class="round-headers">
+              <div class="round-title">First Round<span>${escapeHtml(dateRangeLabel(by.first) || "Seeds 5–12")}</span></div>
+              <div class="round-title">Quarterfinals<span>${escapeHtml(dateRangeLabel(by.quarter) || "Top 4 seeds enter")}</span></div>
+              <div class="round-title">Semifinals<span>${escapeHtml(dateRangeLabel(by.semi) || "Final Four")}</span></div>
+              <div class="round-title is-champ">Championship<span>${escapeHtml(dateRangeLabel(by.final) || "National Title")}</span></div>
+            </div>
+            <div class="bracket-grid">
+              ${slotDiv("pos-first-0", ordered.first[0])}
+              ${slotDiv("pos-first-1", ordered.first[1])}
+              ${slotDiv("pos-first-2", ordered.first[2])}
+              ${slotDiv("pos-first-3", ordered.first[3])}
+
+              ${slotDiv("pos-quarter-0", ordered.quarter[0])}
+              ${slotDiv("pos-quarter-1", ordered.quarter[1])}
+              ${slotDiv("pos-quarter-2", ordered.quarter[2])}
+              ${slotDiv("pos-quarter-3", ordered.quarter[3])}
+
+              ${slotDiv("pos-semi-0", ordered.semi[0])}
+              ${slotDiv("pos-semi-1", ordered.semi[1])}
+
+              ${slotDiv("pos-final-0", ordered.final[0], true)}
+            </div>
+          </div>
+        </div>`;
+
+      wireExpand();
+      requestAnimationFrame(drawConnectors);
+    }
+
+    async function load() {
+      try {
+        const res = await fetch(API);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const games = parseGames(data);
+        render(games, data.season?.year);
+        updatedEl.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })} · ${games.length} games`;
+      } catch (err) {
+        content.innerHTML = `<div class="error">Failed to load bracket. ${escapeHtml(err.message)}</div>`;
+        updatedEl.textContent = "Error";
+      }
+    }
+
+    window.addEventListener("resize", () => requestAnimationFrame(drawConnectors));
+    document.getElementById("refresh").addEventListener("click", () => {
+      teamCache.clear();
+      load();
+    });
+
+    load();
+    setInterval(load, 30000);
   </script>
 </body>
 </html>
