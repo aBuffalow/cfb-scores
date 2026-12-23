@@ -28,9 +28,11 @@ const lLogo = logoUrl(leftComp?.team) || L.logo || "";
 const rLogo = logoUrl(rightComp?.team) || R.logo || "";
 const lRec = recordSummary(leftComp) || L.record || "—";
 const rRec = recordSummary(rightComp) || R.record || "—";
+const lWinPct = parseWinPct(lRec);
+const rWinPct = parseWinPct(rRec);
 const rows = [
 tapeRow("CFP / AP Rank", lSeed != null ? `#${lSeed}` : "—", rSeed != null ? `#${rSeed}` : "—", lSeed ?? NaN, rSeed ?? NaN, false),
-tapeRow("Record", lRec, rRec, L.winPct ?? NaN, R.winPct ?? NaN, true),
+tapeRow("Record", lRec, rRec, !Number.isNaN(lWinPct) ? lWinPct : (L.winPct ?? NaN), !Number.isNaN(rWinPct) ? rWinPct : (R.winPct ?? NaN), true),
 tapeRow("Home Record", L.homeRecord || "—", R.homeRecord || "—", NaN, NaN),
 tapeRow("Road Record", L.roadRecord || "—", R.roadRecord || "—", NaN, NaN),
 tapeRow("Conf. Record", L.confRecord || "—", R.confRecord || "—", NaN, NaN),
@@ -76,8 +78,8 @@ const left = comps[0];
 const right = comps[1];
 const lid = left?.team?.id || left?.id;
 const rid = right?.team?.id || right?.id;
-const leftTbd = !lid || String(left?.team?.abbreviation || left?.team?.displayName || "").toUpperCase() === "TBD";
-const rightTbd = !rid || String(right?.team?.abbreviation || right?.team?.displayName || "").toUpperCase() === "TBD";
+const leftTbd = isTbdTeam(left?.team);
+const rightTbd = isTbdTeam(right?.team);
 renderTape(host, left, right, null, null);
 if (leftTbd || rightTbd) {
 const note = document.createElement("div");
@@ -159,7 +161,80 @@ if (g) loadTapeInto(el, g);
 }
 });
 }
-function render(games) {
+function sortRound(games) {
+return [...games].sort((a, b) => new Date(a.date) - new Date(b.date));
+}
+// Standard 12-team bracket side pairing: (#1 vs #8/#9, #4 vs #5/#12) and (#2 vs #7/#10, #3 vs #6/#11)
+const QF_SLOT_BY_SEED = { 1: 0, 4: 1, 2: 2, 3: 3 };
+const FR_SLOT_BY_SEED = { 8: 0, 9: 0, 5: 1, 12: 1, 7: 2, 10: 2, 6: 3, 11: 3 };
+const QF_SLOT_BY_BOWL_2026 = [["peach", 0], ["rose", 1], ["fiesta", 2], ["cotton", 3]];
+const SEMI_SLOT_BY_BOWL_2026 = [["orange", 0], ["sugar", 1]];
+function realTeamIds(g) {
+return (g.competitors || [])
+.map(c => c.team || {})
+.filter(t => !isTbdTeam(t))
+.map(t => String(t.id));
+}
+function bowlSlot(g, map) {
+const s = (g.headline || g.bowl || "").toLowerCase();
+for (const [key, slot] of map) {
+if (s.includes(key)) return slot;
+}
+return null;
+}
+function placeIntoSlots(games, count, slotFn) {
+const slots = new Array(count).fill(null);
+const leftover = [];
+for (const g of sortRound(games)) {
+const idx = slotFn(g);
+if (idx != null && idx >= 0 && idx < count && !slots[idx]) slots[idx] = g;
+else leftover.push(g);
+}
+for (let i = 0; i < count && leftover.length; i++) {
+if (!slots[i]) slots[i] = leftover.shift();
+}
+return slots;
+}
+function orderBracket(by, seasonYear) {
+const quarter = placeIntoSlots(by.quarter, 4, (g) => {
+const ranks = g.competitors.map(rankOf).filter(r => r != null).sort((a, b) => a - b);
+for (const r of ranks) {
+if (r in QF_SLOT_BY_SEED) return QF_SLOT_BY_SEED[r];
+}
+return seasonYear === 2026 ? bowlSlot(g, QF_SLOT_BY_BOWL_2026) : null;
+});
+const qfTeamSlot = new Map();
+quarter.forEach((qg, idx) => {
+if (!qg) return;
+for (const id of realTeamIds(qg)) qfTeamSlot.set(id, idx);
+});
+const first = placeIntoSlots(by.first, 4, (g) => {
+const winner = g.competitors.find(c => c.winner === true);
+if (winner?.team && !isTbdTeam(winner.team)) {
+const hit = qfTeamSlot.get(String(winner.team.id));
+if (hit != null) return hit;
+}
+for (const id of realTeamIds(g)) {
+const hit = qfTeamSlot.get(id);
+if (hit != null) return hit;
+}
+const ranks = g.competitors.map(rankOf).filter(r => r != null).sort((a, b) => a - b);
+for (const r of ranks) {
+if (r in FR_SLOT_BY_SEED) return FR_SLOT_BY_SEED[r];
+}
+return null;
+});
+const semi = placeIntoSlots(by.semi, 2, (g) => {
+for (const id of realTeamIds(g)) {
+const qfIdx = qfTeamSlot.get(id);
+if (qfIdx != null) return qfIdx < 2 ? 0 : 1;
+}
+return seasonYear === 2026 ? bowlSlot(g, SEMI_SLOT_BY_BOWL_2026) : null;
+});
+const final = placeIntoSlots(by.final, 1, () => 0);
+return { first, quarter, semi, final };
+}
+function render(games, seasonYear) {
 gamesById = new Map(games.map(g => [g.id, g]));
 const by = {
 first: games.filter(g => g.round === "first"),
@@ -171,24 +246,25 @@ if (!games.length) {
 content.innerHTML = `<div class="empty">No CFP games found yet.</div>`;
 return;
 }
+const ordered = orderBracket(by, seasonYear);
 content.innerHTML = `
 <div class="bracket-scroll">
 <div class="bracket">
 <section class="round">
 <div class="round-title">First Round</div>
-<div class="round-body">${slotsHtml(by.first, 4, false)}</div>
+<div class="round-body">${slotsHtml(ordered.first, 4, false)}</div>
 </section>
 <section class="round">
 <div class="round-title">Quarterfinals</div>
-<div class="round-body">${slotsHtml(by.quarter, 4, false)}</div>
+<div class="round-body">${slotsHtml(ordered.quarter, 4, false)}</div>
 </section>
 <section class="round">
 <div class="round-title">Semifinals</div>
-<div class="round-body">${slotsHtml(by.semi, 2, false)}</div>
+<div class="round-body">${slotsHtml(ordered.semi, 2, false)}</div>
 </section>
 <section class="round">
 <div class="round-title">Championship</div>
-<div class="round-body">${slotsHtml(by.final, 1, true)}</div>
+<div class="round-body">${slotsHtml(ordered.final, 1, true)}</div>
 </section>
 </div>
 </div>`;
@@ -200,7 +276,7 @@ const res = await fetch(API);
 if (!res.ok) throw new Error(`HTTP ${res.status}`);
 const data = await res.json();
 const games = parseGames(data);
-render(games);
+render(games, data.season?.year);
 updatedEl.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })} · ${games.length} games`;
 } catch (err) {
 content.innerHTML = `<div class="error">Failed to load bracket. ${escapeHtml(err.message)}</div>`;

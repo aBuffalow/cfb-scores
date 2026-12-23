@@ -29,6 +29,8 @@ button:hover{background:var(--card-hover)}
 .round:not(:last-child) .round-body::after{content:"";position:absolute;top:0;right:-15px;width:2px;height:100%;background:linear-gradient(180deg,transparent,var(--line) 15%,var(--line) 85%,transparent);opacity:.45;pointer-events:none}
 .slot{position:relative;display:flex;flex-direction:column;justify-content:center}
 .slot::before{content:"";position:absolute;left:-14px;top:50%;width:12px;height:2px;background:var(--line);opacity:.5;pointer-events:none}
+.round:first-child .round-body::after{display:none}
+.round:nth-child(2) .slot::before{left:-28px;width:28px}
 .round:first-child .slot::before{display:none}
 .game{background:linear-gradient(180deg,rgba(255,255,255,.03) 0%,transparent 40%),var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 11px 9px;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s;position:relative;overflow:hidden}
 .game:hover{border-color:#4a5568;transform:translateY(-1px);box-shadow:0 8px 24px rgba(0,0,0,.25)}
@@ -67,6 +69,8 @@ button:hover{background:var(--card-hover)}
 .tape-table{width:100%;border-collapse:collapse;font-size:.78rem}
 .tape-table th{font-size:.65rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:4px 6px;border-bottom:1px solid var(--border)}
 .tape-table td{padding:5px 6px;border-bottom:1px solid rgba(42,49,64,.6);font-variant-numeric:tabular-nums}
+.tape-table td:first-child{text-align:left}
+.tape-table td:last-child{text-align:right}
 .tape-table td.stat-label{text-align:center;color:var(--muted);font-size:.72rem;font-weight:600}
 .tape-table td.better{color:var(--final);font-weight:700}
 .tape-table td.worse{color:var(--muted)}

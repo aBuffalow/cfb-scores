@@ -62,18 +62,35 @@ return `https://www.espn.com/college-football/game?gameId=${event.id}`;
 function networkText(comp) {
 return ((comp.broadcasts || []).flatMap(b => b.names || []).filter(Boolean)).join(", ") || "";
 }
+function isTbdTeam(team) {
+if (!team?.id) return true;
+const numId = Number(team.id);
+if (!Number.isNaN(numId) && numId < 0) return true;
+return (team.abbreviation || "").toUpperCase() === "TBD" || (team.displayName || "").toUpperCase() === "TBD";
+}
+function parseWinPct(recStr) {
+const m = String(recStr || "").trim().match(/^(\d+)-(\d+)(?:-(\d+))?$/);
+if (!m) return NaN;
+const w = Number(m[1]), l = Number(m[2]), t = Number(m[3] || 0);
+const total = w + l + t;
+return total > 0 ? (w + t * 0.5) / total : NaN;
+}
 function parseGames(data) {
 const events = data.events || [];
 const games = [];
 for (const event of events) {
 const comp = event.competitions?.[0];
 if (!comp) continue;
-const status = event.status || comp.status || {};
+const status = comp.status || event.status || {};
 const state = status.type?.state || "pre";
 const statusText = status.type?.shortDetail || status.type?.detail || "";
 const h = headline(comp);
-const round = classifyRound(h) || classifyRound(event.name || "") || "first";
+const round = classifyRound(h) || classifyRound(event.name || "");
+if (!round) continue;
 const competitors = (comp.competitors || []).slice().sort((a, b) => {
+const ra = rankOf(a) ?? 999;
+const rb = rankOf(b) ?? 999;
+if (ra !== rb) return ra - rb;
 const ha = a.homeAway === "home" ? 1 : 0;
 const hb = b.homeAway === "home" ? 1 : 0;
 return ha - hb;
@@ -81,9 +98,11 @@ return ha - hb;
 games.push({
 id: String(event.id),
 name: event.name || event.shortName || "",
+headline: h,
 bowl: shortBowl(h),
 round,
 state,
+date: event.date,
 statusText,
 network: networkText(comp),
 venue: comp.venue?.fullName || "",
@@ -94,7 +113,7 @@ competitors
 return games;
 }
 function teamRowHtml(c, state) {
-if (!c?.team) {
+if (!c?.team || isTbdTeam(c.team)) {
 return `<div class="team"><div class="seed">·</div><div class="logo-wrap"></div><div class="tname">TBD</div><div class="tscore"></div></div>`;
 }
 const seed = rankOf(c);
@@ -130,6 +149,11 @@ value: typeof s.value === "number" ? s.value : parseFloat(String(s.displayValue 
 }
 return { display: "—", value: NaN };
 }
+function pickStatByCategory(categories, catNames, statNames) {
+const wantCats = catNames.map(n => n.toLowerCase());
+const filtered = (categories || []).filter(c => wantCats.includes((c.name || "").toLowerCase()));
+return filtered.length ? pickStat(filtered, statNames) : { display: "—", value: NaN };
+}
 function recordItemStats(teamPayload) {
 const items = teamPayload?.team?.record?.items || [];
 const total = items.find(i => i.type === "total") || items[0];
@@ -138,14 +162,14 @@ for (const s of total?.stats || []) map[s.name] = s.value;
 return map;
 }
 function bundleFromCompetitor(c) {
-if (!c?.team) return null;
+if (!c?.team || isTbdTeam(c.team)) return null;
 const team = c.team;
 const id = String(team.id || c.id || "");
 if (!id) return null;
 const recs = c.records || [];
 const overall = recs.find(r => r.type === "total") || recs.find(r => r.name === "overall");
-const home = recs.find(r => r.type === "home");
-const road = recs.find(r => r.type === "road");
+const home = recs.find(r => r.type === "home" || r.type === "homerecord" || (r.name || "").toLowerCase() === "home");
+const road = recs.find(r => r.type === "road" || r.type === "awayrecord" || (r.name || "").toLowerCase() === "road" || (r.name || "").toLowerCase() === "away");
 const vsconf = recs.find(r => r.type === "vsconf" || (r.name || "").toLowerCase().includes("conf"));
 const seed = rankOf(c);
 return {
@@ -159,7 +183,7 @@ homeRecord: home?.summary || "",
 roadRecord: road?.summary || "",
 confRecord: vsconf?.summary || "",
 playoffSeed: seed,
-ppg: null, papg: null, pointDiff: null, wins: null, losses: null, winPct: null, streak: null,
+ppg: null, papg: null, pointDiff: null, wins: null, losses: null, winPct: parseWinPct(overall?.summary), streak: null,
 passYpg: "—", passYpgVal: NaN, rushYpg: "—", rushYpgVal: NaN,
 thirdDown: "—", thirdDownVal: NaN, sacks: "—", sacksVal: NaN,
 ints: "—", intsVal: NaN, totalPoints: "—", totalPointsVal: NaN,
@@ -168,7 +192,7 @@ fromScoreboard: true
 }
 async function fetchTeamBundle(teamId) {
 const id = String(teamId || "");
-if (!id || id === "undefined" || id === "null") return null;
+if (!id || id === "undefined" || id === "null" || Number(id) < 0) return null;
 if (teamCache.has(id)) return teamCache.get(id);
 if (teamInflight.has(id)) return teamInflight.get(id);
 const p = (async () => {
@@ -186,36 +210,50 @@ if (statsRes && statsRes.ok) {
 try { statsJson = await statsRes.json(); } catch (_) { statsJson = null; }
 }
 const categories = statsJson?.results?.stats?.categories || [];
+const oppCategories = statsJson?.results?.opponent || [];
 const rec = recordItemStats(teamJson);
-const pass = pickStat(categories, ["netPassingYardsPerGame"]);
-const rush = pickStat(categories, ["rushingYardsPerGame"]);
-const third = pickStat(categories, ["thirdDownConvPct"]);
-const sacks = pickStat(categories, ["sacks"]);
+const pass = pickStatByCategory(categories, ["passing"], ["netPassingYardsPerGame", "passingYardsPerGame"]);
+const rush = pickStatByCategory(categories, ["rushing"], ["rushingYardsPerGame"]);
+const third = pickStatByCategory(categories, ["miscellaneous"], ["thirdDownConvPct"]);
+const thirdDisp = !Number.isNaN(third.value) && third.display !== "—" && !String(third.display).includes("%")
+? `${third.display}%` : third.display;
+// Use defensive sacks (sacks made), not passing.sacks (sacks allowed)
+const sacks = pickStatByCategory(categories, ["defensive"], ["sacks"]);
+const defIntRaw = pickStatByCategory(categories, ["defensiveInterceptions"], ["interceptions", "totalInterceptions"]);
 const defCats = (categories || []).filter(c => /defensive/i.test(c.name || c.displayName || ""));
-const defInt = pickStat(defCats.length ? defCats : categories, ["interceptions", "totalInterceptions"]);
+const defInt = defIntRaw.display !== "—" ? defIntRaw : pickStat(defCats, ["interceptions", "totalInterceptions"]);
+// Use full-season scoring (including postseason) from /statistics + results.opponent when available
+const pfStat = pickStatByCategory(categories, ["scoring"], ["totalPoints"]);
+const ppgStat = pickStatByCategory(categories, ["scoring"], ["totalPointsPerGame"]);
+const paStat = pickStatByCategory(oppCategories, ["scoring"], ["totalPoints"]);
+const papgStat = pickStatByCategory(oppCategories, ["scoring"], ["totalPointsPerGame"]);
+const ppg = !Number.isNaN(ppgStat.value) ? ppgStat.value : rec.avgPointsFor;
+const papg = !Number.isNaN(papgStat.value) ? papgStat.value : rec.avgPointsAgainst;
+const pointDiff = (!Number.isNaN(pfStat.value) && !Number.isNaN(paStat.value))
+? (pfStat.value - paStat.value)
+: (rec.pointDifferential ?? rec.differential);
+const teamRec = teamJson.team?.record?.items?.[0]?.summary || "";
 const bundle = {
 id,
 displayName: teamJson.team?.displayName || teamJson.team?.shortDisplayName || "Team",
 shortName: teamJson.team?.shortDisplayName || teamJson.team?.abbreviation || "Team",
 standing: teamJson.team?.standingSummary || "",
 logo: logoUrl(teamJson.team),
-record: teamJson.team?.record?.items?.[0]?.summary || "",
-homeRecord: "", roadRecord: "", confRecord: "",
-playoffSeed: rec.playoffSeed > 0 && rec.playoffSeed < 99 ? Math.round(rec.playoffSeed) : null,
-ppg: rec.avgPointsFor,
-papg: rec.avgPointsAgainst,
-pointDiff: rec.pointDifferential ?? rec.differential,
+record: teamRec,
+ppg,
+papg,
+pointDiff,
 wins: rec.wins,
 losses: rec.losses,
 winPct: rec.winPercent,
 streak: rec.streak,
 passYpg: pass.display, passYpgVal: pass.value,
 rushYpg: rush.display, rushYpgVal: rush.value,
-thirdDown: third.display, thirdDownVal: third.value,
+thirdDown: thirdDisp, thirdDownVal: third.value,
 sacks: sacks.display, sacksVal: sacks.value,
 ints: defInt.display, intsVal: defInt.value,
-totalPoints: pickStat(categories, ["totalPoints"]).display,
-totalPointsVal: pickStat(categories, ["totalPoints"]).value,
+totalPoints: pfStat.display,
+totalPointsVal: pfStat.value,
 fromScoreboard: false
 };
 teamCache.set(id, bundle);
